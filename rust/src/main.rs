@@ -397,7 +397,6 @@ fn run_command(command: &str, data: &str) -> Result<Value, String> {
 }
 
 fn library(kind: &str) -> Value {
-    let device = current_device();
     let key = match kind {
         "getPlaylists" => "playlists",
         "getAlbums" => "albums",
