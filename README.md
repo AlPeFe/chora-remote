@@ -1,5 +1,24 @@
 # Chora Remote (PC)
 
+Dos implementaciones del mismo mando, mismo [protocolo](PROTOCOL.md):
+
+| Versión | Stack | Tamaño | Cuándo |
+|---|---|---|---|
+| **Rust + Tauri** (`rust/`, recomendada) | binario único, ventana nativa | **4,7 MB** | uso diario |
+| Python (`remote.py`) | script + navegador | ~10 MB de venv | pruebas y hacking |
+
+## Versión Rust (ligera)
+
+```bash
+cd rust && cargo build --release     # o con Docker, ver rust/README.md
+./target/release/chora-remote
+```
+
+Abre una ventana nativa con la misma UI. Requiere `libwebkit2gtk-4.1-0`,
+`libsoup-3.0-0` y `libgtk-3-0` en el sistema. `CHORA_DEVICE=ip:30001` fuerza el
+dispositivo y `CHORA_HEADLESS=1` arranca solo el backend (útil por SSH).
+
+
 Mando de escritorio para la app [Chora](https://github.com/CraftWorksMC/Chora) forkeada
 con control LAN. Descubre el dispositivo en la red, se empareja con un PIN y lo maneja
 desde el navegador: transporte, playlists, álbum y estado en vivo.

@@ -1,0 +1,434 @@
+//! Chora Remote — backend ligero en Rust (Tauri + WebSocket LAN).
+//!
+//! Sirve la UI en 127.0.0.1:8791 y habla con la app Android por WebSocket.
+//! Cada petición abre una conexión corta, se autentica con el token guardado
+//! y cierra: simple y con huella mínima.
+
+use std::net::{TcpStream, UdpSocket};
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+
+use serde_json::{json, Value};
+use tiny_http::{Header, Response, Server};
+use tungstenite::stream::MaybeTlsStream;
+use tungstenite::{connect, Message, WebSocket};
+
+const WEB_PORT: u16 = 8791;
+const DISCOVERY_PORT: u16 = 30002;
+const MAGIC: &str = "CHORA_REMOTE_DISCOVER";
+
+fn config_dir() -> PathBuf {
+    dirs::home_dir().unwrap_or_default().join(".config/chora-remote")
+}
+
+fn token_path() -> PathBuf {
+    config_dir().join("token.json")
+}
+
+fn load_token(device: &str) -> Option<String> {
+    let raw = std::fs::read_to_string(token_path()).ok()?;
+    let map: serde_json::Map<String, Value> = serde_json::from_str(&raw).ok()?;
+    map.get(device)?.as_str().map(|s| s.to_string())
+}
+
+fn save_token(device: &str, token: &str) {
+    let _ = std::fs::create_dir_all(config_dir());
+    let mut map: serde_json::Map<String, Value> = std::fs::read_to_string(token_path())
+        .ok()
+        .and_then(|r| serde_json::from_str(&r).ok())
+        .unwrap_or_default();
+    map.insert(device.to_string(), json!(token));
+    let _ = std::fs::write(token_path(), serde_json::to_string_pretty(&map).unwrap_or_default());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(token_path()) {
+            let mut perms = meta.permissions();
+            perms.set_mode(0o600);
+            let _ = std::fs::set_permissions(token_path(), perms);
+        }
+    }
+}
+
+fn save_device(device: &str) {
+    let _ = std::fs::create_dir_all(config_dir());
+    let _ = std::fs::write(config_dir().join("device"), device);
+}
+
+fn current_device() -> String {
+    if let Ok(d) = std::env::var("CHORA_DEVICE") {
+        if !d.is_empty() {
+            return d;
+        }
+    }
+    if let Ok(d) = std::fs::read_to_string(config_dir().join("device")) {
+        let d = d.trim().to_string();
+        if !d.is_empty() {
+            return d;
+        }
+    }
+    "127.0.0.1:30001".to_string()
+}
+
+/// Broadcast UDP de descubrimiento (la app responde con ip/puerto).
+fn discover() -> Vec<Value> {
+    let mut out = Vec::new();
+    let socket = match UdpSocket::bind("0.0.0.0:0") {
+        Ok(s) => s,
+        Err(_) => return out,
+    };
+    let _ = socket.set_broadcast(true);
+    let _ = socket.set_read_timeout(Some(Duration::from_millis(1200)));
+    let _ = socket.send_to(MAGIC.as_bytes(), ("255.255.255.255", DISCOVERY_PORT));
+    let mut buf = [0u8; 512];
+    let deadline = std::time::Instant::now() + Duration::from_millis(2500);
+    while std::time::Instant::now() < deadline {
+        match socket.recv_from(&mut buf) {
+            Ok((n, _)) => {
+                if let Ok(v) = serde_json::from_slice::<Value>(&buf[..n]) {
+                    out.push(v);
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    out
+}
+
+fn set_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, d: Duration) {
+    if let MaybeTlsStream::Plain(s) = ws.get_mut() {
+        let _ = s.set_read_timeout(Some(d));
+    }
+}
+
+fn parse_msg(text: &str) -> Option<Value> {
+    serde_json::from_str(text).ok()
+}
+
+/// Bloque interno de una notificación: `data` es una cadena JSON.
+fn body_of(msg: &Value) -> Value {
+    msg.get("data")
+        .and_then(|d| d.as_str())
+        .and_then(|d| serde_json::from_str::<Value>(d).ok())
+        .unwrap_or(Value::Null)
+}
+
+struct Session {
+    ws: WebSocket<MaybeTlsStream<TcpStream>>,
+    device: String,
+    device_name: String,
+}
+
+fn open_session(device: &str) -> Result<Session, String> {
+    let (mut ws, _) = connect(format!("ws://{device}")).map_err(|e| format!("conexión: {e}"))?;
+    set_timeout(&mut ws, Duration::from_secs(6));
+
+    let mut device_name = device.to_string();
+    // hello
+    if let Ok(Message::Text(t)) = ws.read() {
+        if let Some(msg) = parse_msg(&t) {
+            let body = body_of(&msg);
+            if let Some(name) = body.get("name").and_then(|v| v.as_str()) {
+                device_name = name.to_string();
+            }
+        }
+    }
+    // auth con el token guardado
+    if let Some(token) = load_token(device) {
+        let payload = json!({"type": "auth", "data": json!({"token": token}).to_string()});
+        ws.send(Message::Text(payload.to_string().into()))
+            .map_err(|e| format!("auth: {e}"))?;
+        if let Ok(Message::Text(t)) = ws.read() {
+            if let Some(msg) = parse_msg(&t) {
+                if msg.get("status").and_then(|s| s.as_str()) == Some("error") {
+                    let _ = msg;
+                }
+            }
+        }
+    }
+    Ok(Session { ws, device: device.to_string(), device_name })
+}
+
+impl Session {
+    /// Descarta las notificaciones acumuladas: sin esto se lee estado viejo.
+    fn drain(&mut self) {
+        set_timeout(&mut self.ws, Duration::from_millis(25));
+        loop {
+            match self.ws.read() {
+                Ok(_) => continue,
+                Err(_) => break,
+            }
+        }
+        set_timeout(&mut self.ws, Duration::from_secs(6));
+    }
+
+    fn send_command(&mut self, command: &str, data: &str) -> Result<(), String> {
+        self.drain();
+        let token = load_token(&self.device).unwrap_or_default();
+        let payload = json!({
+            "type": "command",
+            "token": token,
+            "data": json!({"command": command, "data": data}).to_string()
+        });
+        self.ws
+            .send(Message::Text(payload.to_string().into()))
+            .map_err(|e| format!("envío: {e}"))
+    }
+
+    /// Lee hasta encontrar una notificación que contenga alguna de las claves.
+    fn wait_for(&mut self, keys: &[&str], timeout: Duration) -> Option<Value> {
+        let deadline = std::time::Instant::now() + timeout;
+        while std::time::Instant::now() < deadline {
+            match self.ws.read() {
+                Ok(Message::Text(t)) => {
+                    let msg = parse_msg(&t)?;
+                    let body = body_of(&msg);
+                    if keys.iter().any(|k| body.get(*k).is_some()) {
+                        return Some(body);
+                    }
+                    if msg.get("status").and_then(|s| s.as_str()) == Some("error") {
+                        return Some(body);
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        None
+    }
+}
+
+static SESSION: OnceLock<Mutex<Option<Session>>> = OnceLock::new();
+static DEVICE_NAME: OnceLock<Mutex<String>> = OnceLock::new();
+
+/// Usa una única conexión persistente (como el cliente Python): abrir y cerrar
+/// un WebSocket por comando hace que el servidor intente responder a un socket muerto.
+fn with_session<T>(f: impl Fn(&mut Session) -> Result<T, String>) -> Result<T, String> {
+    let cell = SESSION.get_or_init(|| Mutex::new(None));
+    let mut guard = cell.lock().map_err(|_| "lock envenenado".to_string())?;
+    if guard.is_none() {
+        let s = open_session(&current_device())?;
+        remember_name(&s.device_name);
+        *guard = Some(s);
+    }
+    let first = f(guard.as_mut().unwrap());
+    if first.is_err() {
+        *guard = None;
+        if let Ok(s) = open_session(&current_device()) {
+            remember_name(&s.device_name);
+            *guard = Some(s);
+            return f(guard.as_mut().unwrap());
+        }
+    }
+    first
+}
+
+fn remember_name(name: &str) {
+    let cell = DEVICE_NAME.get_or_init(|| Mutex::new(String::new()));
+    if let Ok(mut g) = cell.lock() {
+        *g = name.to_string();
+    }
+}
+
+fn known_name() -> String {
+    DEVICE_NAME
+        .get_or_init(|| Mutex::new(String::new()))
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default()
+}
+
+fn state_json() -> Value {
+    let device = current_device();
+    let has_token = load_token(&device).is_some();
+    let res = with_session(|s| {
+        s.send_command("state", "")?;
+        Ok(s.wait_for(&["currentTrack"], Duration::from_secs(4)))
+    });
+    match res {
+        Ok(track) => json!({
+            "connected": true,
+            "authorized": has_token,
+            "needs_pairing": !has_token,
+            "device": device,
+            "device_name": known_name(),
+            "track": track.and_then(|b| b.get("currentTrack").cloned()),
+            "last_error": Value::Null
+        }),
+        Err(e) => json!({
+            "connected": false,
+            "authorized": false,
+            "needs_pairing": !has_token,
+            "device": device,
+            "device_name": known_name(),
+            "track": Value::Null,
+            "last_error": e
+        }),
+    }
+}
+
+fn run_command(command: &str, data: &str) -> Result<Value, String> {
+    with_session(|s| s.send_command(command, data))?;
+    Ok(json!({"ok": true}))
+}
+
+fn library(kind: &str) -> Value {
+    let device = current_device();
+    let key = match kind {
+        "getPlaylists" => "playlists",
+        "getAlbums" => "albums",
+        "getSongs" => "songs",
+        "getQueue" => "queue",
+        _ => return json!({"error": "kind inválido"}),
+    };
+    match with_session(|s| {
+        s.send_command(kind, "")?;
+        Ok(s.wait_for(&[key, "index"], Duration::from_secs(10)))
+    }) {
+        Ok(Some(body)) => body,
+        Ok(None) => json!({"error": "sin respuesta"}),
+        Err(e) => json!({"error": e}),
+    }
+}
+
+fn pair(pin: &str) -> Value {
+    let device = current_device();
+    let mut s = match open_session(&device) {
+        Ok(s) => s,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
+    let payload = json!({
+        "type": "pair",
+        "data": json!({"pin": pin, "name": hostname()}).to_string()
+    });
+    if let Err(e) = s.ws.send(Message::Text(payload.to_string().into())) {
+        return json!({"ok": false, "error": e.to_string()});
+    }
+    match s.wait_for(&["token", "error"], Duration::from_secs(8)) {
+        Some(body) => {
+            if let Some(tok) = body.get("token").and_then(|v| v.as_str()) {
+                save_token(&device, tok);
+                save_device(&device);
+                json!({"ok": true})
+            } else {
+                json!({"ok": false, "error": body.get("error").and_then(|v| v.as_str()).unwrap_or("PIN incorrecto")})
+            }
+        }
+        None => json!({"ok": false, "error": "sin respuesta"}),
+    }
+}
+
+fn hostname() -> String {
+    std::fs::read_to_string("/etc/hostname")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|_| "PC".into())
+}
+
+fn main() {
+    // servidor web local (la ventana Tauri carga esta URL)
+    std::thread::spawn(|| {
+        let server = match Server::http(("127.0.0.1", WEB_PORT)) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("no pude abrir el puerto {WEB_PORT}: {e}");
+                return;
+            }
+        };
+        let html = include_str!("../ui/index.html");
+        for request in server.incoming_requests() {
+            let url = request.url().to_string();
+            let (body, ctype) = if url.starts_with("/api/state") {
+                (state_json().to_string(), "application/json")
+            } else if url.starts_with("/api/cmd") {
+                let (cmd, data) = query_pair(&url);
+                let out = match run_command(&cmd, &data) {
+                    Ok(v) => v,
+                    Err(e) => json!({"ok": false, "error": e}),
+                };
+                (out.to_string(), "application/json")
+            } else if url.starts_with("/api/library") {
+                let kind = url
+                    .split("kind=")
+                    .nth(1)
+                    .unwrap_or("getSongs")
+                    .split('&')
+                    .next()
+                    .unwrap_or("getSongs")
+                    .to_string();
+                (library(&kind).to_string(), "application/json")
+            } else if url.starts_with("/api/pair") {
+                let pin = url.split("pin=").nth(1).unwrap_or("").split('&').next().unwrap_or("").to_string();
+                (pair(&pin).to_string(), "application/json")
+            } else if url.starts_with("/api/discover") {
+                (json!({"devices": discover()}).to_string(), "application/json")
+            } else {
+                (html.to_string(), "text/html; charset=utf-8")
+            };
+            let header = Header::from_bytes(&b"Content-Type"[..], ctype.as_bytes()).unwrap();
+            let _ = request.respond(Response::from_string(body).with_header(header));
+        }
+    });
+
+    std::thread::sleep(Duration::from_millis(400));
+
+    // modo sin ventana: solo el backend (util para probar por SSH)
+    if std::env::var("CHORA_HEADLESS").is_ok() {
+        eprintln!("headless: http://127.0.0.1:{WEB_PORT}");
+        loop {
+            std::thread::sleep(Duration::from_secs(3600));
+        }
+    }
+
+    tauri::Builder::default()
+        .run(tauri::generate_context!())
+        .expect("error arrancando la ventana");
+}
+
+fn query_pair(url: &str) -> (String, String) {
+    let mut cmd = String::new();
+    let mut data = String::new();
+    if let Some(q) = url.split('?').nth(1) {
+        for part in q.split('&') {
+            let mut it = part.splitn(2, '=');
+            let k = it.next().unwrap_or("");
+            let v = it.next().unwrap_or("");
+            let v = urldecode(v);
+            match k {
+                "c" => cmd = v,
+                "data" => data = v,
+                _ => {}
+            }
+        }
+    }
+    (cmd, data)
+}
+
+fn urldecode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                if let Ok(b) = u8::from_str_radix(hex, 16) {
+                    out.push(b);
+                    i += 3;
+                    continue;
+                }
+                out.push(bytes[i]);
+                i += 1;
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).to_string()
+}

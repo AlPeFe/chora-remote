@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chora Remote</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,sans-serif;background:#0b0e14;color:#e7ecf3;
+     display:flex;justify-content:center;padding:20px}
+.app{width:100%;max-width:720px}
+.card{background:#141a24;border:1px solid #222c3c;border-radius:18px;padding:18px;margin-bottom:14px}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:16px;margin:0;letter-spacing:.2px}
+.pill{font-size:11px;padding:2px 9px;border-radius:99px}
+.on{background:#123a24;color:#4ade80;border:1px solid #1e6b40}
+.off{background:#3a1620;color:#f87171;border:1px solid #6b1e2c}
+.warn{background:#3a3116;color:#fbbf24;border:1px solid #6b551e}
+.dev{font-size:11px;color:#7d8a9e}
+.now{display:flex;gap:16px;align-items:center}
+.cover{width:88px;height:88px;border-radius:12px;flex:0 0 88px;
+       background:linear-gradient(140deg,#1d3a5f,#0f1724);display:grid;place-items:center;
+       font-size:30px;color:#3f5a7d}
+.meta{min-width:0;flex:1}
+.meta b{display:block;font-size:19px;line-height:1.25;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta .a{color:#9aa7ba;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:4px;background:#222c3c;border-radius:99px;margin:12px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#3b82f6;width:0;transition:width .3s linear}
+.times{display:flex;justify-content:space-between;font-size:11px;color:#7d8a9e;font-variant-numeric:tabular-nums}
+.controls{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-top:14px}
+button{font:inherit;font-weight:600;padding:12px 8px;border-radius:12px;cursor:pointer;
+       border:1px solid #2b3548;background:#1b2432;color:#e7ecf3;transition:.12s}
+button:hover{background:#243047}
+button:active{transform:scale(.98)}
+button.play{background:#3b82f6;border-color:#3b82f6;color:#fff}
+button.play:hover{background:#4b8ef8}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;padding:9px 6px;font-size:12.5px}
+.tabs button.sel{background:#22304a;border-color:#3b5a8a;color:#fff}
+input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #2b3548;
+      background:#0b0e14;color:#e7ecf3;margin-bottom:10px}
+.list{max-height:44vh;overflow:auto;border:1px solid #222c3c;border-radius:12px;background:#0b0e14}
+.it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #161e2b;cursor:pointer}
+.it:last-child{border-bottom:0}
+.it:hover{background:#151f2e}
+.it.cur{background:#132a45}
+.it.cur .t{color:#7db2ff}
+.t{font-size:13.5px;color:#e7ecf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{font-size:11px;color:#7d8a9e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n{font-size:11px;color:#5f6b7d;width:22px;text-align:right;flex:0 0 22px}
+.empty{padding:18px;color:#6b7688;font-size:12.5px;text-align:center}
+.hint{font-size:11px;color:#6b7688;margin-top:10px}
+</style></head><body>
+<div class="app">
+
+  <div class="card">
+    <div class="head">
+      <h1>Chora Remote <span id="dot" class="pill off">…</span></h1>
+      <span class="dev" id="dev"></span>
+    </div>
+
+    <div class="now">
+      <div class="cover">♪</div>
+      <div class="meta">
+        <b id="t-title">Sin reproducción</b>
+        <div class="a" id="t-artist">Conecta el móvil y pon algo en Chora</div>
+      </div>
+    </div>
+
+    <div class="bar"><i id="prog"></i></div>
+    <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+
+    <div class="controls">
+      <button onclick="cmd('shufflePlaylist')" title="Aleatorio">🔀</button>
+      <button onclick="cmd('prev')">⏮</button>
+      <button class="play" id="playbtn" onclick="togglePlay()">▶</button>
+      <button onclick="cmd('next')">⏭</button>
+      <button onclick="cmd('playAll')" title="Toda la biblioteca">📚</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button data-kind="getQueue" class="sel" onclick="tab('getQueue')">Cola</button>
+      <button data-kind="getPlaylists" onclick="tab('getPlaylists')">Playlists</button>
+      <button data-kind="getAlbums" onclick="tab('getAlbums')">Álbumes</button>
+      <button data-kind="getSongs" onclick="tab('getSongs')">Canciones</button>
+    </div>
+    <input id="q" placeholder="Filtrar…" oninput="render()">
+    <div class="list" id="list"><div class="empty">Cargando…</div></div>
+    <div class="hint" id="err"></div>
+  </div>
+
+</div>
+<script>
+const S = { kind: 'getQueue', items: [], index: 0, track: null, connected: false, authorized: false, base: 0, stamp: 0 };
+
+async function api(p){ try { const r = await fetch(p); return await r.json(); } catch(e){ return {}; } }
+function cmd(c){ api('/api/cmd?c=' + c); }
+function togglePlay(){ cmd(S.track && S.track.playing ? 'pause' : 'play'); }
+function fmt(ms){ const s = Math.max(0, Math.floor(ms/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+
+function tab(kind){
+  S.kind = kind;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('sel', b.dataset.kind === kind));
+  load();
+}
+
+async function load(){
+  const box = document.getElementById('list');
+  box.innerHTML = '<div class="empty">Cargando…</div>';
+  const r = await api('/api/library?kind=' + S.kind);
+  S.items = r.queue || r.playlists || r.albums || r.songs || [];
+  S.index = (typeof r.index === 'number') ? r.index : S.index;
+  render();
+}
+
+function render(){
+  const box = document.getElementById('list');
+  const f = document.getElementById('q').value.trim().toLowerCase();
+  if (!S.items.length){
+    box.innerHTML = '<div class="empty">' + (S.kind === 'getPlaylists'
+      ? 'Este proveedor no tiene playlists (la biblioteca local de Chora no las soporta)'
+      : 'Vacío') + '</div>';
+    return;
+  }
+  const rows = S.items.map((it, i) => {
+    const title = it.title || it.name || '(sin título)';
+    const sub = it.artist || it.album || '';
+    if (f && !(title + ' ' + sub).toLowerCase().includes(f)) return '';
+    const cur = (S.kind === 'getQueue' && i === S.index) ? ' cur' : '';
+    return `<div class="it${cur}" onclick="pick(${i})">
+      <span class="n">${i+1}</span>
+      <div style="min-width:0"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div>
+    </div>`;
+  }).join('');
+  box.innerHTML = rows || '<div class="empty">Nada coincide</div>';
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function pick(i){
+  const it = S.items[i];
+  if (!it) return;
+  if (S.kind === 'getQueue') { api('/api/cmd?c=skipTo&data=' + i); }
+  else if (S.kind === 'getPlaylists') { api('/api/cmd?c=playPlaylist&data=' + encodeURIComponent(it.id + '|0')); }
+  else if (S.kind === 'getAlbums') { api('/api/cmd?c=playAlbum&data=' + encodeURIComponent(it.id)); }
+  else { api('/api/cmd?c=playSong&data=' + encodeURIComponent(it.id)); }
+}
+
+async function tick(){
+  const s = await api('/api/state');
+  S.connected = !!s.connected; S.authorized = !!s.authorized;
+  const dot = document.getElementById('dot');
+  dot.textContent = !S.connected ? 'desconectado' : (S.authorized ? 'conectado' : 'sin emparejar');
+  dot.className = 'pill ' + (!S.connected ? 'off' : (S.authorized ? 'on' : 'warn'));
+  document.getElementById('dev').textContent = s.device_name || s.device || '';
+  document.getElementById('err').textContent = s.last_error ? '⚠ ' + String(s.last_error).split('\n')[0] : '';
+
+  if (s.track){
+    S.track = s.track; S.base = s.track.positionMs || 0; S.stamp = Date.now();
+    document.getElementById('t-title').textContent = s.track.title || '—';
+    document.getElementById('t-artist').textContent =
+      [s.track.artist, s.track.album].filter(Boolean).join(' · ') || '—';
+    document.getElementById('dur').textContent = fmt(s.track.durationMs || 0);
+    document.getElementById('playbtn').textContent = s.track.playing ? '⏸' : '▶';
+    if (s.track.index !== S.index && S.kind === 'getQueue'){ S.index = s.track.index; render(); }
+  }
+  const pos = S.base + (S.track && S.track.playing ? Date.now() - S.stamp : 0);
+  document.getElementById('pos').textContent = fmt(pos);
+  const d = S.track ? (S.track.durationMs || 0) : 0;
+  document.getElementById('prog').style.width = d ? Math.min(100, pos * 100 / d) + '%' : '0%';
+}
+
+setInterval(tick, 1000);
+tick(); load();
+</script></body></html>
