@@ -5,3 +5,4 @@ captura-biblioteca.png
 captura-spotify.png
 rust/target/
 *.png
+!rust/icons/*.png
