@@ -47,7 +47,10 @@ entrega ni el track actual.
 | `skipTo` | índice | salto en la cola |
 | `shufflePlaylist` | — | alterna aleatorio |
 | `playPlaylist` | `id\|track` | carga playlist del servidor |
-| `playAlbum` | `id\|track` | carga álbum |
+| `playAlbum` | `id\|track` | carga las pistas del álbum |
+| `getSongs` | — | hasta 500 canciones: `{id,title,artist,album}` |
+| `getAlbums` | — | hasta 500 álbumes: `{id,name,artist}` |
+| `playSong` | id | reproduce la biblioteca desde esa canción |
 | `playAll` | — | reproduce toda la biblioteca en orden aleatorio |
 | `playLibrary` | — | reproduce toda la biblioteca ordenada por nombre |
 | `getPlaylists` | — | devuelve `playlists` por notificación |

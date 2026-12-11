@@ -44,6 +44,7 @@ CONFIG = {"device": "127.0.0.1:30001", "pin": ""}
 LOOP = None
 WS = None
 PAIR_FUTURE = None
+LIB_FUTURE = None
 
 
 def load_tokens() -> dict:
@@ -141,6 +142,27 @@ async def pair_with_pin(pin: str):
     return ok, msg
 
 
+async def fetch_library(command: str):
+    """Pide playlists/albumes/canciones y espera la notificacion con la lista."""
+    global LIB_FUTURE
+    ws = WS
+    if ws is None or not STATE["authorized"]:
+        return None
+    fut = asyncio.get_running_loop().create_future()
+    LIB_FUTURE = fut
+    try:
+        await ws.send(json.dumps({
+            "type": "command",
+            "token": get_token(CONFIG["device"]) or "",
+            "data": json.dumps({"command": command, "data": ""}),
+        }))
+        return await asyncio.wait_for(fut, timeout=12)
+    except asyncio.TimeoutError:
+        return None
+    finally:
+        LIB_FUTURE = None
+
+
 async def ws_worker():
     global WS
     while True:
@@ -187,6 +209,13 @@ async def ws_worker():
                         track = track_of(raw)
                         if track:
                             STATE["track"] = track
+                        if LIB_FUTURE and not LIB_FUTURE.done():
+                            try:
+                                body = json.loads(msg.get("data", "{}"))
+                            except Exception:
+                                body = {}
+                            if any(k in body for k in ("albums", "songs", "playlists")):
+                                LIB_FUTURE.set_result(body)
         except Exception as e:
             STATE["last_error"] = f"{type(e).__name__}: {e}"
         finally:
@@ -196,10 +225,10 @@ async def ws_worker():
         await asyncio.sleep(3)
 
 
-def submit(coro_factory):
+def submit(coro_factory, timeout=6):
     fut = asyncio.run_coroutine_threadsafe(coro_factory(), LOOP)
     try:
-        return fut.result(timeout=6)
+        return fut.result(timeout=timeout)
     except Exception as e:
         return False, str(e)
 
@@ -237,6 +266,12 @@ pre{background:#0d1119;border:1px solid #232b3a;border-radius:10px;padding:10px;
 .pair{background:#1a1508;border:1px solid #6b551e;border-radius:12px;padding:14px;margin-bottom:16px}
 .pair h2{font-size:13px;margin:0 0 8px;color:#fbbf24}
 .hint{font-size:11px;color:#6b7688;margin-top:12px}
+.list{max-height:320px;overflow:auto;border:1px solid #232b3a;border-radius:10px;background:#0d1119}
+.item{padding:9px 12px;border-bottom:1px solid #1c2433;cursor:pointer;font-size:13px}
+.item:last-child{border-bottom:0}
+.item:hover{background:#1a2231}
+.item b{color:#fff;font-weight:600}
+.item span{color:#8b97ab;font-size:11px;display:block}
 </style></head><body>
 <div class="card">
   <h1>Chora Remote <span id="dot" class="pill off">...</span></h1>
@@ -278,6 +313,14 @@ pre{background:#0d1119;border:1px solid #232b3a;border-radius:10px;padding:10px;
     <button onclick="cmd('playAll')" style="flex:1">Reproducir toda la biblioteca</button>
   </div>
 
+  <label>Biblioteca</label>
+  <div class="row" style="margin-top:6px">
+    <button onclick="lib('getPlaylists')">Playlists</button>
+    <button onclick="lib('getAlbums')">Álbumes</button>
+    <button onclick="lib('getSongs')">Canciones</button>
+  </div>
+  <div id="list" class="list"><div class="item">Pulsa una pestaña para cargar la biblioteca</div></div>
+
   <label>Último evento</label>
   <pre id="ev">—</pre>
   <div class="hint" id="err"></div>
@@ -297,6 +340,22 @@ async function pair(){
   const pin=document.getElementById('pin').value.trim();
   const r = await api('/api/pair?pin='+encodeURIComponent(pin));
   if(!r.ok) alert(r.error || 'no se pudo emparejar');
+}
+let libKind = 'getSongs';
+async function lib(kind){
+  libKind = kind;
+  const box = document.getElementById('list');
+  box.innerHTML = '<div class="item">Cargando...</div>';
+  const r = await api('/api/library?kind=' + kind);
+  const items = r.playlists || r.albums || r.songs || [];
+  if(!items.length){ box.innerHTML = '<div class="item">Vacío o sin respuesta</div>'; return; }
+  box.innerHTML = items.map(it => {
+    const cmd = kind === 'getPlaylists' ? 'playPlaylist' : (kind === 'getAlbums' ? 'playAlbum' : 'playSong');
+    const title = it.name || it.title || '(sin título)';
+    const sub = it.artist || it.album || '';
+    const safe = String(it.id).replace(/'/g, "");
+    return `<div class="item" onclick="cmd('${cmd}&data=${encodeURIComponent(safe)}')"><b>${title}</b><span>${sub}</span></div>`;
+  }).join('');
 }
 async function tick(){
   const s = await api('/api/state');
@@ -341,6 +400,12 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/pair":
             ok, err = submit(lambda: pair_with_pin((q.get("pin") or [""])[0]))
             return self._send(200 if ok else 400, json.dumps({"ok": ok, "error": err}))
+        if u.path == "/api/library":
+            kind = (q.get("kind") or ["getSongs"])[0]
+            if kind not in ("getPlaylists", "getAlbums", "getSongs"):
+                return self._send(400, json.dumps({"error": "kind inválido"}))
+            data = submit(lambda: fetch_library(kind), timeout=20)
+            return self._send(200, json.dumps(data or {"error": "sin respuesta"}))
         if u.path == "/api/discover":
             devices = discover(4)
             return self._send(200, json.dumps({"devices": devices}))
@@ -348,7 +413,7 @@ class Handler(BaseHTTPRequestHandler):
             c = (q.get("c") or [""])[0]
             d = (q.get("data") or [""])[0]
             allowed = {"play", "pause", "next", "prev", "seek", "skipTo", "playAlbum",
-                       "playPlaylist", "playAll", "playLibrary", "shufflePlaylist",
+                       "playPlaylist", "playSong", "playAll", "playLibrary", "shufflePlaylist",
                        "state", "getPlaylists"}
             if c not in allowed:
                 return self._send(400, json.dumps({"ok": False, "error": "comando no permitido"}))
