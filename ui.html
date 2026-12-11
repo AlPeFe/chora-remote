@@ -49,6 +49,10 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px so
 .n{font-size:11px;color:#5f6b7d;width:22px;text-align:right;flex:0 0 22px}
 .empty{padding:18px;color:#6b7688;font-size:12.5px;text-align:center}
 .hint{font-size:11px;color:#6b7688;margin-top:10px}
+.pair{background:#1a1508;border:1px solid #6b551e;border-radius:12px;padding:14px;margin-bottom:14px;font-size:13px}
+.row2{display:flex;gap:8px}
+.dev-it{padding:7px 10px;border:1px solid #2b3548;border-radius:9px;margin-top:6px;cursor:pointer;background:#0b0e14}
+.dev-it:hover{background:#182234}
 </style></head><body>
 <div class="app">
 
@@ -56,6 +60,24 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px so
     <div class="head">
       <h1>Chora Remote <span id="dot" class="pill off">…</span></h1>
       <span class="dev" id="dev"></span>
+    </div>
+
+    <div id="pairbox" class="pair" style="display:none">
+      <b style="color:#fbbf24">Emparejar este PC</b>
+      <div class="s" style="margin:4px 0 10px">Escribe el PIN de 6 dígitos que muestra Chora en la notificación del móvil.</div>
+      <div class="row2">
+        <input id="pin" placeholder="PIN de 6 dígitos" maxlength="6" inputmode="numeric">
+        <button class="play" onclick="doPair()">Emparejar</button>
+      </div>
+    </div>
+
+    <div id="discoverbox" class="pair" style="display:none">
+      <b style="color:#fbbf24">Elegir dispositivo</b>
+      <div id="devlist" class="s" style="margin-top:8px">Buscando…</div>
+      <div class="row2" style="margin-top:10px">
+        <input id="manual" placeholder="ip:puerto (ej. 192.168.1.40:30001)">
+        <button onclick="pickDev(document.getElementById('manual').value.trim())">Conectar</button>
+      </div>
     </div>
 
     <div class="now">
@@ -154,6 +176,7 @@ async function tick(){
   dot.textContent = !S.connected ? 'desconectado' : (S.authorized ? 'conectado' : 'sin emparejar');
   dot.className = 'pill ' + (!S.connected ? 'off' : (S.authorized ? 'on' : 'warn'));
   document.getElementById('dev').textContent = s.device_name || s.device || '';
+  document.getElementById('pairbox').style.display = (s.connected && s.needs_pairing) ? 'block' : 'none';
   document.getElementById('err').textContent = s.last_error ? '⚠ ' + String(s.last_error).split('\n')[0] : '';
 
   if (s.track){
@@ -170,6 +193,41 @@ async function tick(){
   const d = S.track ? (S.track.durationMs || 0) : 0;
   document.getElementById('prog').style.width = d ? Math.min(100, pos * 100 / d) + '%' : '0%';
 }
+
+async function doPair(){
+  const pin = document.getElementById('pin').value.trim();
+  if (!pin) return;
+  const r = await api('/api/pair?pin=' + encodeURIComponent(pin));
+  if (r.ok) { document.getElementById('pairbox').style.display = 'none'; tick(); }
+  else { document.getElementById('err').textContent = '⚠ ' + (r.error || 'no se pudo emparejar'); }
+}
+
+async function doDiscover(){
+  const box = document.getElementById('discoverbox');
+  const list = document.getElementById('devlist');
+  box.style.display = 'block';
+  list.textContent = 'Buscando en la red…';
+  const r = await api('/api/discover');
+  const devs = r.devices || [];
+  if (!devs.length) { list.innerHTML = '<span style="color:#7d8a9e">No encontré nada. ¿Móvil en la misma Wi-Fi y app abierta?</span>'; return; }
+  list.innerHTML = devs.map(d =>
+    `<div class="dev-it" onclick="pickDev('${d.ip}:${d.port}')">${esc(d.name || '')} — ${d.ip}:${d.port}</div>`
+  ).join('');
+}
+
+async function pickDev(addr){
+  await api('/api/device?addr=' + encodeURIComponent(addr));
+  document.getElementById('discoverbox').style.display = 'none';
+  tick();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.createElement('button');
+  btn.textContent = 'Buscar dispositivo';
+  btn.style.cssText = 'width:100%;margin-bottom:14px';
+  btn.onclick = doDiscover;
+  document.querySelector('.app').insertBefore(btn, document.querySelector('.card'));
+});
 
 setInterval(tick, 1000);
 tick(); load();

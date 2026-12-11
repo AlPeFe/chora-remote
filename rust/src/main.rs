@@ -226,6 +226,14 @@ fn with_session<T>(f: impl Fn(&mut Session) -> Result<T, String>) -> Result<T, S
     first
 }
 
+fn reset_session() {
+    if let Some(cell) = SESSION.get() {
+        if let Ok(mut g) = cell.lock() {
+            *g = None;
+        }
+    }
+}
+
 fn remember_name(name: &str) {
     let cell = DEVICE_NAME.get_or_init(|| Mutex::new(String::new()));
     if let Ok(mut g) = cell.lock() {
@@ -312,6 +320,7 @@ fn pair(pin: &str) -> Value {
             if let Some(tok) = body.get("token").and_then(|v| v.as_str()) {
                 save_token(&device, tok);
                 save_device(&device);
+                reset_session();
                 json!({"ok": true})
             } else {
                 json!({"ok": false, "error": body.get("error").and_then(|v| v.as_str()).unwrap_or("PIN incorrecto")})
@@ -362,6 +371,20 @@ fn main() {
             } else if url.starts_with("/api/pair") {
                 let pin = url.split("pin=").nth(1).unwrap_or("").split('&').next().unwrap_or("").to_string();
                 (pair(&pin).to_string(), "application/json")
+            } else if url.starts_with("/api/device") {
+                let addr = url
+                    .split("addr=")
+                    .nth(1)
+                    .unwrap_or("")
+                    .split('&')
+                    .next()
+                    .unwrap_or("");
+                let addr = urldecode(addr);
+                if !addr.is_empty() {
+                    save_device(&addr);
+                }
+                reset_session();
+                (json!({"ok": !addr.is_empty(), "device": addr}).to_string(), "application/json")
             } else if url.starts_with("/api/discover") {
                 (json!({"devices": discover()}).to_string(), "application/json")
             } else {
