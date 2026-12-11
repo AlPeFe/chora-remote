@@ -1,0 +1,2 @@
+websockets>=15
+zeroconf>=0.130
