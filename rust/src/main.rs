@@ -6,7 +6,7 @@
 //! Cada petición abre una conexión corta, se autentica con el token guardado
 //! y cierra: simple y con huella mínima.
 
-use std::net::{TcpStream, UdpSocket};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -73,26 +73,139 @@ fn current_device() -> String {
     "127.0.0.1:30001".to_string()
 }
 
-/// Broadcast UDP de descubrimiento (la app responde con ip/puerto).
+/// Descubrimiento: mDNS (`_chora-remote._tcp`) y, como respaldo, broadcast UDP.
 fn discover() -> Vec<Value> {
+    let mut out = discover_mdns(Duration::from_millis(1500));
+    if out.is_empty() {
+        out = discover_udp(Duration::from_millis(1200));
+    }
+    if out.is_empty() {
+        out = scan_lan(30001);
+    }
+    out
+}
+
+fn local_ipv4() -> Option<Ipv4Addr> {
+    let probe = UdpSocket::bind("0.0.0.0:0").ok()?;
+    probe.connect("8.8.8.8:80").ok()?;
+    match probe.local_addr().ok()?.ip() {
+        IpAddr::V4(v4) => Some(v4),
+        _ => None,
+    }
+}
+
+/// Sin multicast ni broadcast: prueba el puerto en todo el /24 local.
+/// Es lo que funciona en redes con IGMP snooping o aislamiento de clientes.
+fn scan_lan(port: u16) -> Vec<Value> {
+    let Some(ip) = local_ipv4() else { return Vec::new() };
+    let o = ip.octets();
+    let timeout = Duration::from_millis(150);
+    let mut abiertos = Vec::new();
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for chunk in (1u8..=254).collect::<Vec<_>>().chunks(16).map(|c| c.to_vec()).collect::<Vec<_>>() {
+            handles.push(scope.spawn(move || {
+                let mut hits = Vec::new();
+                for host in chunk {
+                    let addr = SocketAddr::from(([o[0], o[1], o[2], host], port));
+                    if TcpStream::connect_timeout(&addr, timeout).is_ok() {
+                        hits.push(addr);
+                    }
+                }
+                hits
+            }));
+        }
+        for h in handles {
+            if let Ok(mut hits) = h.join() {
+                abiertos.append(&mut hits);
+            }
+        }
+    });
+
+    let mut out = Vec::new();
+    for addr in abiertos {
+        let dev = format!("{}:{}", addr.ip(), addr.port());
+        if let Ok(session) = open_session(&dev) {
+            out.push(json!({
+                "name": session.device_name,
+                "ip": addr.ip().to_string(),
+                "port": addr.port(),
+                "source": "scan"
+            }));
+        }
+    }
+    out
+}
+
+fn discover_mdns(timeout: Duration) -> Vec<Value> {
+    use mdns_sd::{ServiceDaemon, ServiceEvent};
+    use std::time::Instant;
+
+    let mut found = Vec::new();
+    let daemon = match ServiceDaemon::new() {
+        Ok(d) => d,
+        Err(_) => return found,
+    };
+    let receiver = match daemon.browse("_chora-remote._tcp.local.") {
+        Ok(r) => r,
+        Err(_) => return found,
+    };
+    let deadline = Instant::now() + timeout;
+    let mut seen = std::collections::HashSet::new();
+    while Instant::now() < deadline {
+        match receiver.recv_timeout(Duration::from_millis(300)) {
+            Ok(ServiceEvent::ServiceResolved(info)) => {
+                let ip = info
+                    .get_addresses()
+                    .iter()
+                    .find(|a| a.is_ipv4())
+                    .map(|a| a.to_string())
+                    .unwrap_or_default();
+                if ip.is_empty() || !seen.insert((ip.clone(), info.get_port())) {
+                    continue;
+                }
+                let name = info
+                    .get_property_val_str("name")
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| info.get_fullname().split('.').next().unwrap_or("Chora").to_string());
+                found.push(json!({
+                    "name": name,
+                    "ip": ip,
+                    "port": info.get_port(),
+                    "source": "mdns"
+                }));
+            }
+            Ok(_) => {}
+            Err(_) => continue,
+        }
+    }
+    let _ = daemon.shutdown();
+    found
+}
+
+fn discover_udp(timeout: Duration) -> Vec<Value> {
+    use std::time::Instant;
     let mut out = Vec::new();
     let socket = match UdpSocket::bind("0.0.0.0:0") {
         Ok(s) => s,
         Err(_) => return out,
     };
     let _ = socket.set_broadcast(true);
-    let _ = socket.set_read_timeout(Some(Duration::from_millis(1200)));
     let _ = socket.send_to(MAGIC.as_bytes(), ("255.255.255.255", DISCOVERY_PORT));
-    let mut buf = [0u8; 512];
-    let deadline = std::time::Instant::now() + Duration::from_millis(2500);
-    while std::time::Instant::now() < deadline {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        let _ = socket.set_read_timeout(Some(Duration::from_millis(300)));
+        let mut buf = [0u8; 512];
         match socket.recv_from(&mut buf) {
             Ok((n, _)) => {
-                if let Ok(v) = serde_json::from_slice::<Value>(&buf[..n]) {
+                if let Ok(mut v) = serde_json::from_slice::<Value>(&buf[..n]) {
+                    if let Some(obj) = v.as_object_mut() {
+                        obj.insert("source".into(), json!("udp"));
+                    }
                     out.push(v);
                 }
             }
-            Err(_) => break,
+            Err(_) => continue,
         }
     }
     out

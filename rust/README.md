@@ -6,7 +6,9 @@ binario único con ventana nativa. Sin Python, sin Electron, sin Node.
 - **Tauri v2** (ventana con el webview del sistema) + backend en **Rust**
 - Servidor local en `127.0.0.1:8791` que sirve la UI embebida
 - Cliente WebSocket contra la app Android (`ws://<ip>:30001`)
-- Descubrimiento por broadcast UDP (`:30002`), emparejamiento por PIN y token
+- Descubrimiento en tres pasos: **mDNS** (`_chora-remote._tcp`), **broadcast UDP**
+  (`:30002`) y, si la red filtra multicast, **escaneo TCP del /24** al puerto 30001
+- Emparejamiento por PIN y token persistente (600)
 - Token y dispositivo recordados en `~/.config/chora-remote/`
 
 ## Compilar
