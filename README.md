@@ -32,6 +32,15 @@ python3 -m venv .venv
 Abre `http://127.0.0.1:8791`. Si no está emparejado, pide el PIN que muestra la app
 en su notificación.
 
+El mando funciona como un reproductor remoto al estilo Spotify Connect:
+
+- **Ahora suena**: titulo, artista, album, barra de progreso y tiempos en vivo.
+- **Cola**: las pistas cargadas en el movil, con la actual marcada; tocar una salta a ella.
+- **Playlists / Albumes / Canciones**: la biblioteca del dispositivo, con filtro; tocar
+  reproduce en el movil.
+- Controles: shuffle, anterior, play/pausa, siguiente y "reproducir toda la biblioteca".
+- Sin campos de ID: todo se elige de las listas, igual que en la app movil.
+
 ## Emparejamiento
 
 - PIN de 6 dígitos, caduca a los 5 minutos, se regenera al emparejar.

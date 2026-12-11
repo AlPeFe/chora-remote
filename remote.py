@@ -214,7 +214,7 @@ async def ws_worker():
                                 body = json.loads(msg.get("data", "{}"))
                             except Exception:
                                 body = {}
-                            if any(k in body for k in ("albums", "songs", "playlists")):
+                            if any(k in body for k in ("albums", "songs", "playlists", "queue")):
                                 LIB_FUTURE.set_result(body)
         except Exception as e:
             STATE["last_error"] = f"{type(e).__name__}: {e}"
@@ -394,7 +394,11 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if u.path == "/":
-            return self._send(200, HTML, "text/html; charset=utf-8")
+            try:
+                page = pathlib.Path(__file__).with_name("ui.html").read_text()
+            except Exception:
+                page = HTML
+            return self._send(200, page, "text/html; charset=utf-8")
         if u.path == "/api/state":
             return self._send(200, json.dumps(STATE))
         if u.path == "/api/pair":
@@ -402,7 +406,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200 if ok else 400, json.dumps({"ok": ok, "error": err}))
         if u.path == "/api/library":
             kind = (q.get("kind") or ["getSongs"])[0]
-            if kind not in ("getPlaylists", "getAlbums", "getSongs"):
+            if kind not in ("getPlaylists", "getAlbums", "getSongs", "getQueue"):
                 return self._send(400, json.dumps({"error": "kind inválido"}))
             data = submit(lambda: fetch_library(kind), timeout=20)
             return self._send(200, json.dumps(data or {"error": "sin respuesta"}))
@@ -413,7 +417,7 @@ class Handler(BaseHTTPRequestHandler):
             c = (q.get("c") or [""])[0]
             d = (q.get("data") or [""])[0]
             allowed = {"play", "pause", "next", "prev", "seek", "skipTo", "playAlbum",
-                       "playPlaylist", "playSong", "playAll", "playLibrary", "shufflePlaylist",
+                       "playPlaylist", "playSong", "playAll", "playLibrary", "shufflePlaylist", "getQueue",
                        "state", "getPlaylists"}
             if c not in allowed:
                 return self._send(400, json.dumps({"ok": False, "error": "comando no permitido"}))
