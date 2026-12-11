@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! Chora Remote — backend ligero en Rust (Tauri + WebSocket LAN).
 //!
 //! Sirve la UI en 127.0.0.1:8791 y habla con la app Android por WebSocket.

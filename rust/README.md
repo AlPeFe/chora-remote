@@ -61,3 +61,25 @@ Mismo protocolo que `../chora-remote/PROTOCOL.md` (v1).
 
 Compilado en contenedor con Rust 1.99 y Tauri v2. Requiere en tiempo de ejecución
 `libwebkit2gtk-4.1-0`, `libsoup-3.0-0` y `libgtk-3-0` (presentes en Ubuntu 26.04).
+
+## Windows y KDE Plasma / Arch
+
+| Sistema | Binario | Requisitos |
+|---|---|---|
+| Windows 10/11 x64 | `chora-remote-windows-x86_64.exe` | WebView2 (incluido en Win11; en Win10, Evergreen Runtime) |
+| KDE Plasma (CachyOS, Arch, Ubuntu 24.04+) | `chora-remote-linux-x86_64` | `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator` |
+
+En Arch/CachyOS:
+
+```bash
+sudo pacman -S webkit2gtk-4.1 gtk3 libayatana-appindicator
+chmod +x chora-remote-linux-x86_64 && ./chora-remote-linux-x86_64
+```
+
+KDE Plasma soporta StatusNotifier nativamente, así que el icono de la bandeja
+funciona sin extensiones. En GNOME hace falta AppIndicator.
+
+Los binarios se generan en CI (`Actions → build`) para Linux y Windows; basta con
+etiquetar (`git tag v1.x.y && git push --tags`) para que se adjunten a un release.
+
+Verificado en contenedor Arch: `ldd` sin librerías faltantes, arranca y conecta.
