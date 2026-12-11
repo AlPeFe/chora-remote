@@ -4,7 +4,7 @@ Dos implementaciones del mismo mando, mismo [protocolo](PROTOCOL.md):
 
 | Versión | Stack | Tamaño | Cuándo |
 |---|---|---|---|
-| **Rust + Tauri** (`rust/`, recomendada) | binario único, ventana nativa | **4,7 MB** | uso diario |
+| **Rust + Tauri** (`rust/`, recomendada) | binario único, ventana nativa + bandeja | **5,0 MB** | uso diario |
 | Python (`remote.py`) | script + navegador | ~10 MB de venv | pruebas y hacking |
 
 ## Versión Rust (ligera)

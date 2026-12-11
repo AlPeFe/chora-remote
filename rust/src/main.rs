@@ -381,6 +381,55 @@ fn main() {
     }
 
     tauri::Builder::default()
+        .setup(|app| {
+            use tauri::menu::{Menu, MenuItem};
+            use tauri::tray::TrayIconBuilder;
+
+            let open = MenuItem::with_id(app, "open", "Abrir Chora Remote", true, None::<&str>)?;
+            let prev = MenuItem::with_id(app, "prev", "⏮  Anterior", true, None::<&str>)?;
+            let play = MenuItem::with_id(app, "play", "▶  Reproducir", true, None::<&str>)?;
+            let pause = MenuItem::with_id(app, "pause", "⏸  Pausar", true, None::<&str>)?;
+            let next = MenuItem::with_id(app, "next", "⏭  Siguiente", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &prev, &play, &pause, &next, &quit])?;
+
+            if let Some(icon) = app.default_window_icon().cloned() {
+                TrayIconBuilder::with_id("chora-tray")
+                    .icon(icon)
+                    .tooltip("Chora Remote")
+                    .menu(&menu)
+                    .show_menu_on_left_click(true)
+                    .on_menu_event(|app, event| {
+                        use tauri::Manager;
+                        let id = event.id.as_ref().to_string();
+                        match id.as_str() {
+                            "quit" => app.exit(0),
+                            "open" => {
+                                if let Some(w) = app.get_webview_window("main") {
+                                    let _ = w.show();
+                                    let _ = w.unminimize();
+                                    let _ = w.set_focus();
+                                }
+                            }
+                            _ => {
+                                let command = id.clone();
+                                std::thread::spawn(move || {
+                                    let _ = run_command(&command, "");
+                                });
+                            }
+                        }
+                    })
+                    .build(app)?;
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // cerrar la ventana la oculta: la app sigue viva en la bandeja
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error arrancando la ventana");
 }

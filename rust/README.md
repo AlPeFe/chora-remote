@@ -41,6 +41,13 @@ Variables de entorno:
 
 - `CHORA_DEVICE=192.168.1.40:30001` — fuerza el dispositivo
 
+## Bandeja del sistema
+
+- Al cerrar la ventana **no se cierra la app**: se oculta y queda el icono en el panel.
+- Clic en el icono → menú con **Abrir / Anterior / Reproducir / Pausar / Siguiente / Salir**.
+- "Abrir" restaura la ventana; "Salir" termina el proceso.
+- Requiere `libayatana-appindicator3-1` (y en GNOME, la extensión AppIndicator).
+
 ## Qué incluye
 
 - Ahora suena: título, artista, álbum, progreso y tiempos
