@@ -48,6 +48,8 @@ entrega ni el track actual.
 | `shufflePlaylist` | — | alterna aleatorio |
 | `playPlaylist` | `id\|track` | carga playlist del servidor |
 | `playAlbum` | `id\|track` | carga álbum |
+| `playAll` | — | reproduce toda la biblioteca en orden aleatorio |
+| `playLibrary` | — | reproduce toda la biblioteca ordenada por nombre |
 | `getPlaylists` | — | devuelve `playlists` por notificación |
 | `state` | — | devuelve el track actual |
 

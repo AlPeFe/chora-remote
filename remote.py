@@ -274,6 +274,10 @@ pre{background:#0d1119;border:1px solid #232b3a;border-radius:10px;padding:10px;
     <button onclick="cmd('shufflePlaylist')">Shuffle</button>
   </div>
 
+  <div class="row">
+    <button onclick="cmd('playAll')" style="flex:1">Reproducir toda la biblioteca</button>
+  </div>
+
   <label>Último evento</label>
   <pre id="ev">—</pre>
   <div class="hint" id="err"></div>
@@ -344,7 +348,8 @@ class Handler(BaseHTTPRequestHandler):
             c = (q.get("c") or [""])[0]
             d = (q.get("data") or [""])[0]
             allowed = {"play", "pause", "next", "prev", "seek", "skipTo", "playAlbum",
-                       "playPlaylist", "shufflePlaylist", "state", "getPlaylists"}
+                       "playPlaylist", "playAll", "playLibrary", "shufflePlaylist",
+                       "state", "getPlaylists"}
             if c not in allowed:
                 return self._send(400, json.dumps({"ok": False, "error": "comando no permitido"}))
             if not STATE["authorized"]:
