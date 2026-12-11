@@ -1,12 +1,12 @@
-"""Descubrimiento del servidor de Chora Remote en la LAN.
+"""Descubrimiento del servidor de kiku en la LAN.
 
 Dos mecanismos, en orden:
- 1. mDNS/DNS-SD (`_chora-remote._tcp`) — lo que anuncia la app Android.
+ 1. mDNS/DNS-SD (`_kiku._tcp`) — lo que anuncia la app Android.
  2. UDP broadcast de respaldo, para redes donde el multicast está bloqueado
     (IGMP snooping en muchos routers domésticos).
 
-La app responde a "CHORA_REMOTE_DISCOVER" en el puerto 30002 con un JSON:
-  {"ip": "192.168.1.50", "port": 30001, "name": "Chora M21"}
+La app responde a "KIKU_DISCOVER" en el puerto 30002 con un JSON:
+  {"ip": "192.168.1.50", "port": 30001, "name": "kiku M21"}
 """
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ import json
 import socket
 import time
 
-SERVICE_TYPE = "_chora-remote._tcp.local."
+SERVICE_TYPE = "_kiku._tcp.local."
 DISCOVERY_PORT = 30002
-MAGIC = b"CHORA_REMOTE_DISCOVER"
+MAGIC = b"KIKU_DISCOVER"
 
 
 def discover_mdns(timeout: float = 4.0) -> list[dict]:

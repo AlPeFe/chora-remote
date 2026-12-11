@@ -337,20 +337,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "chora-remote"
-version = "1.0.0"
-dependencies = [
- "dirs 6.0.0",
- "mdns-sd",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tiny_http",
- "tungstenite",
-]
-
-[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1823,6 +1809,20 @@ checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
 dependencies = [
  "bitflags",
  "serde",
+]
+
+[[package]]
+name = "kiku-remote"
+version = "1.0.0"
+dependencies = [
+ "dirs 6.0.0",
+ "mdns-sd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tiny_http",
+ "tungstenite",
 ]
 
 [[package]]

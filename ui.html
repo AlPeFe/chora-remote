@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chora Remote</title>
+<title>kiku</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -58,13 +58,13 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px so
 
   <div class="card">
     <div class="head">
-      <h1>Chora Remote <span id="dot" class="pill off">…</span></h1>
+      <h1>kiku <span id="dot" class="pill off">…</span></h1>
       <span class="dev" id="dev"></span>
     </div>
 
     <div id="pairbox" class="pair" style="display:none">
       <b style="color:#fbbf24">Emparejar este PC</b>
-      <div class="s" style="margin:4px 0 10px">Escribe el PIN de 6 dígitos que muestra Chora en la notificación del móvil.</div>
+      <div class="s" style="margin:4px 0 10px">Escribe el PIN de 6 dígitos que muestra kiku en la notificación del móvil.</div>
       <div class="row2">
         <input id="pin" placeholder="PIN de 6 dígitos" maxlength="6" inputmode="numeric">
         <button class="play" onclick="doPair()">Emparejar</button>
@@ -84,7 +84,7 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:10px;border:1px so
       <div class="cover">♪</div>
       <div class="meta">
         <b id="t-title">Sin reproducción</b>
-        <div class="a" id="t-artist">Conecta el móvil y pon algo en Chora</div>
+        <div class="a" id="t-artist">Conecta el móvil y pon algo en kiku</div>
       </div>
     </div>
 
@@ -141,7 +141,7 @@ function render(){
   const f = document.getElementById('q').value.trim().toLowerCase();
   if (!S.items.length){
     box.innerHTML = '<div class="empty">' + (S.kind === 'getPlaylists'
-      ? 'Este proveedor no tiene playlists (la biblioteca local de Chora no las soporta)'
+      ? 'Este proveedor no tiene playlists (la biblioteca local de kiku no las soporta)'
       : 'Vacío') + '</div>';
     return;
   }

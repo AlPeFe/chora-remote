@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Chora Remote — backend ligero en Rust (Tauri + WebSocket LAN).
+//! kiku — backend ligero en Rust (Tauri + WebSocket LAN).
 //!
 //! Sirve la UI en 127.0.0.1:8791 y habla con la app Android por WebSocket.
 //! Cada petición abre una conexión corta, se autentica con el token guardado
@@ -18,10 +18,13 @@ use tungstenite::{connect, Message, WebSocket};
 
 const WEB_PORT: u16 = 8791;
 const DISCOVERY_PORT: u16 = 30002;
-const MAGIC: &str = "CHORA_REMOTE_DISCOVER";
+const MAGIC: &str = "KIKU_DISCOVER";
+const LEGACY_MAGIC: &str = "CHORA_REMOTE_DISCOVER";
+const SERVICE_TYPE: &str = "_kiku._tcp.local.";
+const LEGACY_SERVICE_TYPE: &str = "_chora-remote._tcp.local.";
 
 fn config_dir() -> PathBuf {
-    dirs::home_dir().unwrap_or_default().join(".config/chora-remote")
+    dirs::home_dir().unwrap_or_default().join(".config/kiku")
 }
 
 fn token_path() -> PathBuf {
@@ -59,9 +62,11 @@ fn save_device(device: &str) {
 }
 
 fn current_device() -> String {
-    if let Ok(d) = std::env::var("CHORA_DEVICE") {
-        if !d.is_empty() {
-            return d;
+    for key in ["KIKU_DEVICE", "CHORA_DEVICE"] {
+        if let Ok(d) = std::env::var(key) {
+            if !d.is_empty() {
+                return d;
+            }
         }
     }
     if let Ok(d) = std::fs::read_to_string(config_dir().join("device")) {
@@ -73,7 +78,7 @@ fn current_device() -> String {
     "127.0.0.1:30001".to_string()
 }
 
-/// Descubrimiento: mDNS (`_chora-remote._tcp`) y, como respaldo, broadcast UDP.
+/// Descubrimiento: mDNS (`_kiku._tcp`) y, como respaldo, broadcast UDP.
 fn discover() -> Vec<Value> {
     let mut out = discover_mdns(Duration::from_millis(1500));
     if out.is_empty() {
@@ -146,15 +151,17 @@ fn discover_mdns(timeout: Duration) -> Vec<Value> {
         Ok(d) => d,
         Err(_) => return found,
     };
-    let receiver = match daemon.browse("_chora-remote._tcp.local.") {
-        Ok(r) => r,
-        Err(_) => return found,
-    };
-    let deadline = Instant::now() + timeout;
+    let mut receivers = Vec::new();
+    for kind in [SERVICE_TYPE, LEGACY_SERVICE_TYPE] {
+        if let Ok(r) = daemon.browse(kind) {
+            receivers.push(r);
+        }
+    }
     let mut seen = std::collections::HashSet::new();
-    while Instant::now() < deadline {
-        match receiver.recv_timeout(Duration::from_millis(300)) {
-            Ok(ServiceEvent::ServiceResolved(info)) => {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline && !receivers.is_empty() {
+        for r in &receivers {
+            if let Ok(ServiceEvent::ServiceResolved(info)) = r.try_recv() {
                 let ip = info
                     .get_addresses()
                     .iter()
@@ -167,17 +174,15 @@ fn discover_mdns(timeout: Duration) -> Vec<Value> {
                 let name = info
                     .get_property_val_str("name")
                     .map(|s| s.to_string())
-                    .unwrap_or_else(|| info.get_fullname().split('.').next().unwrap_or("Chora").to_string());
+                    .unwrap_or_else(|| {
+                        info.get_fullname().split('.').next().unwrap_or("kiku").to_string()
+                    });
                 found.push(json!({
-                    "name": name,
-                    "ip": ip,
-                    "port": info.get_port(),
-                    "source": "mdns"
+                    "name": name, "ip": ip, "port": info.get_port(), "source": "mdns"
                 }));
             }
-            Ok(_) => {}
-            Err(_) => continue,
         }
+        std::thread::sleep(Duration::from_millis(100));
     }
     let _ = daemon.shutdown();
     found
@@ -191,7 +196,9 @@ fn discover_udp(timeout: Duration) -> Vec<Value> {
         Err(_) => return out,
     };
     let _ = socket.set_broadcast(true);
-    let _ = socket.send_to(MAGIC.as_bytes(), ("255.255.255.255", DISCOVERY_PORT));
+    for m in [MAGIC, LEGACY_MAGIC] {
+        let _ = socket.send_to(m.as_bytes(), ("255.255.255.255", DISCOVERY_PORT));
+    }
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
         let _ = socket.set_read_timeout(Some(Duration::from_millis(300)));
@@ -510,7 +517,7 @@ fn main() {
     std::thread::sleep(Duration::from_millis(400));
 
     // modo sin ventana: solo el backend (util para probar por SSH)
-    if std::env::var("CHORA_HEADLESS").is_ok() {
+    if std::env::var("KIKU_HEADLESS").or_else(|_| std::env::var("CHORA_HEADLESS")).is_ok() {
         eprintln!("headless: http://127.0.0.1:{WEB_PORT}");
         loop {
             std::thread::sleep(Duration::from_secs(3600));
@@ -522,7 +529,7 @@ fn main() {
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
 
-            let open = MenuItem::with_id(app, "open", "Abrir Chora Remote", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Abrir kiku", true, None::<&str>)?;
             let prev = MenuItem::with_id(app, "prev", "⏮  Anterior", true, None::<&str>)?;
             let play = MenuItem::with_id(app, "play", "▶  Reproducir", true, None::<&str>)?;
             let pause = MenuItem::with_id(app, "pause", "⏸  Pausar", true, None::<&str>)?;
@@ -531,9 +538,9 @@ fn main() {
             let menu = Menu::with_items(app, &[&open, &prev, &play, &pause, &next, &quit])?;
 
             if let Some(icon) = app.default_window_icon().cloned() {
-                TrayIconBuilder::with_id("chora-tray")
+                TrayIconBuilder::with_id("kiku-tray")
                     .icon(icon)
-                    .tooltip("Chora Remote")
+                    .tooltip("kiku")
                     .menu(&menu)
                     .show_menu_on_left_click(true)
                     .on_menu_event(|app, event| {

@@ -1,17 +1,17 @@
-# Chora Remote — protocolo v1
+# kiku — protocolo v1
 
 Contrato entre la app Android (fork de Chora) y el mando de PC.
 
 - Transporte: **WebSocket** en el puerto **30001**.
-- Descubrimiento: **mDNS `_chora-remote._tcp`** + **broadcast UDP :30002**.
+- Descubrimiento: **mDNS `_kiku._tcp`** + **broadcast UDP :30002**.
 - Todos los mensajes son JSON con un campo `data` que es **una cadena JSON** (doble codificación).
 
 ## Mensajes del dispositivo
 
 ```json
-{"type":"hello","status":"ok","data":"{\"name\":\"Chora M21\",\"pairing\":true,\"paired\":0}"}
+{"type":"hello","status":"ok","data":"{\"name\":\"kiku M21\",\"pairing\":true,\"paired\":0}"}
 {"type":"notification","status":"ok","data":"{\"currentTrack\":{\"title\":\"Ditto\",\"artist\":\"NewJeans\",\"album\":\"OMG\",\"playing\":true,\"positionMs\":0,\"index\":0,\"items\":3}}"}
-{"type":"pair","status":"ok","data":"{\"token\":\"<64 hex>\",\"name\":\"Chora M21\"}"}
+{"type":"pair","status":"ok","data":"{\"token\":\"<64 hex>\",\"name\":\"kiku M21\"}"}
 {"type":"auth","status":"ok"}
 {"type":"message","status":"error","data":"PIN incorrecto o caducado"}
 ```
@@ -30,7 +30,7 @@ Contrato entre la app Android (fork de Chora) y el mando de PC.
 1. La app muestra un **PIN de 6 dígitos**, válido 5 minutos, en una notificación.
 2. El PC envía `pair` con ese PIN y su nombre.
 3. La app emite un **token de 32 bytes**; guarda solo su **SHA-256**.
-4. El PC guarda el token en `~/.config/chora-remote/token.json` (modo 600).
+4. El PC guarda el token en `~/.config/kiku/token.json` (modo 600).
 5. En cada conexión, el PC manda `auth` con el token.
 6. Desvincular: desde la notificación de la app (borra todos) o con `unpair` (borra ese PC).
 
@@ -58,9 +58,9 @@ entrega ni el track actual.
 
 ## Descubrimiento
 
-- **mDNS**: servicio `_chora-remote._tcp`, TXT `name=Chora M21`, puerto 30001.
-- **UDP**: el PC envía `CHORA_REMOTE_DISCOVER` a `255.255.255.255:30002`; el
-  dispositivo responde `{"ip":"...","port":30001,"name":"Chora M21"}`.
+- **mDNS**: servicio `_kiku._tcp`, TXT `name=kiku M21`, puerto 30001.
+- **UDP**: el PC envía `KIKU_DISCOVER` a `255.255.255.255:30002`; el
+  dispositivo responde `{"ip":"...","port":30001,"name":"kiku M21"}`.
 
 ## Requisito Android 17
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Simulador completo de Chora Remote (para probar sin el DAP).
+"""Simulador completo de kiku (para probar sin el DAP).
 
 Imita las tres cosas que hace la app Android:
   - WebSocket de control en :30001 con emparejamiento por PIN y token
-  - anuncio mDNS `_chora-remote._tcp`
+  - anuncio mDNS `_kiku._tcp`
   - respuesta al broadcast UDP de descubrimiento en :30002
 
-PIN por defecto: 123456 (cámbialo con CHORA_PIN=...)
+PIN por defecto: 123456 (cámbialo con KIKU_PIN=...)
 """
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ from zeroconf import ServiceInfo, Zeroconf
 
 PORT_WS = 30001
 PORT_DISCOVERY = 30002
-NAME = "Chora M21"
-PIN = os.environ.get("CHORA_PIN", "123456")
+NAME = "kiku M21"
+PIN = os.environ.get("KIKU_PIN", "123456")
 TRACKS = [
     {"title": "Ditto", "artist": "NewJeans", "album": "OMG"},
     {"title": "Super Shy", "artist": "NewJeans", "album": "Get Up"},
@@ -134,7 +134,7 @@ def udp_responder():
     print(f"[mock] UDP descubrimiento en :{PORT_DISCOVERY}", flush=True)
     while True:
         data, addr = s.recvfrom(512)
-        if data.strip().startswith(b"CHORA_REMOTE_DISCOVER"):
+        if data.strip().startswith(b"KIKU_DISCOVER"):
             ip = socket.gethostbyname(socket.gethostname())
             s.sendto(json.dumps({"ip": ip, "port": PORT_WS, "name": NAME}).encode(), addr)
 
@@ -142,12 +142,12 @@ def udp_responder():
 def mdns_advertiser():
     ip = socket.gethostbyname(socket.gethostname())
     info = ServiceInfo(
-        "_chora-remote._tcp.local.",
-        f"{NAME}._chora-remote._tcp.local.",
+        "_kiku._tcp.local.",
+        f"{NAME}._kiku._tcp.local.",
         addresses=[socket.inet_aton(ip)],
         port=PORT_WS,
         properties={"name": NAME},
-        server="chora-m21.local.",
+        server="kiku-m21.local.",
     )
     zc = Zeroconf()
     zc.register_service(info)

@@ -1,15 +1,15 @@
-# Chora Remote (Rust + Tauri)
+# kiku (Rust + Tauri)
 
-Mando de escritorio **ligero** para Chora: misma UI que la versión web, pero en un
+Mando de escritorio **ligero** para kiku: misma UI que la versión web, pero en un
 binario único con ventana nativa. Sin Python, sin Electron, sin Node.
 
 - **Tauri v2** (ventana con el webview del sistema) + backend en **Rust**
 - Servidor local en `127.0.0.1:8791` que sirve la UI embebida
 - Cliente WebSocket contra la app Android (`ws://<ip>:30001`)
-- Descubrimiento en tres pasos: **mDNS** (`_chora-remote._tcp`), **broadcast UDP**
+- Descubrimiento en tres pasos: **mDNS** (`_kiku._tcp`), **broadcast UDP**
   (`:30002`) y, si la red filtra multicast, **escaneo TCP del /24** al puerto 30001
 - Emparejamiento por PIN y token persistente (600)
-- Token y dispositivo recordados en `~/.config/chora-remote/`
+- Token y dispositivo recordados en `~/.config/kiku/`
 
 ## Compilar
 
@@ -33,7 +33,7 @@ docker run --rm -v "$PWD":/app -w /app rust:1.99-bookworm bash -c \
 ## Ejecutar
 
 ```bash
-./target/release/chora-remote
+./target/release/kiku-remote
 ```
 
 La ventana carga `http://127.0.0.1:8791`. La primera vez pide el PIN que muestra la app
@@ -41,7 +41,7 @@ Android en su notificación; después reconecta sola.
 
 Variables de entorno:
 
-- `CHORA_DEVICE=192.168.1.40:30001` — fuerza el dispositivo
+- `KIKU_DEVICE=192.168.1.40:30001` — fuerza el dispositivo
 
 ## Bandeja del sistema
 
@@ -57,7 +57,7 @@ Variables de entorno:
 - Playlists / Álbumes / Canciones con filtro
 - Shuffle, anterior, play/pausa, siguiente, toda la biblioteca
 
-Mismo protocolo que `../chora-remote/PROTOCOL.md` (v1).
+Mismo protocolo que `../kiku-remote/PROTOCOL.md` (v1).
 
 ## Estado
 
@@ -68,14 +68,14 @@ Compilado en contenedor con Rust 1.99 y Tauri v2. Requiere en tiempo de ejecuci�
 
 | Sistema | Binario | Requisitos |
 |---|---|---|
-| Windows 10/11 x64 | `chora-remote-windows-x86_64.exe` | WebView2 (incluido en Win11; en Win10, Evergreen Runtime) |
-| KDE Plasma (CachyOS, Arch, Ubuntu 24.04+) | `chora-remote-linux-x86_64` | `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator` |
+| Windows 10/11 x64 | `kiku-remote-windows-x86_64.exe` | WebView2 (incluido en Win11; en Win10, Evergreen Runtime) |
+| KDE Plasma (CachyOS, Arch, Ubuntu 24.04+) | `kiku-remote-linux-x86_64` | `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator` |
 
 En Arch/CachyOS:
 
 ```bash
 sudo pacman -S webkit2gtk-4.1 gtk3 libayatana-appindicator
-chmod +x chora-remote-linux-x86_64 && ./chora-remote-linux-x86_64
+chmod +x kiku-remote-linux-x86_64 && ./kiku-remote-linux-x86_64
 ```
 
 KDE Plasma soporta StatusNotifier nativamente, así que el icono de la bandeja

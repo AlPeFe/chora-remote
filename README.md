@@ -1,16 +1,16 @@
-# Chora Remote
+# kiku
 
 ![licencia](https://img.shields.io/badge/licencia-MIT-blue)
 ![plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows-2ea043)
 ![linux](https://img.shields.io/badge/linux-5,3%20MB-555)
 ![windows](https://img.shields.io/badge/windows-3,8%20MB-555)
 
-Mando de escritorio para **Chora**, la app Android de música autoalojada (Subsonic /
+Mando de escritorio para **kiku**, la app Android de música autoalojada (Subsonic /
 Navidrome / OpenSubsonic). El móvil reproduce; el PC controla.
 
 ```
 ┌──────────────┐   HTTP 127.0.0.1:8791   ┌──────────────┐   WS :30001   ┌───────────────┐
-│  ventana     │ ──────────────────────> │   backend    │ ────────────> │  Chora        │
+│  ventana     │ ──────────────────────> │   backend    │ ────────────> │  kiku        │
 │  (webview)   │                         │  (Rust/Py)   │               │  Android/DAP  │
 └──────────────┘                         └──────────────┘               └───────────────┘
                                                  │
@@ -31,7 +31,7 @@ No usa la nube, ni cuentas, ni un servidor intermedio: habla directo con la app 
 | Dependencias | webview del sistema | Python 3.11+ |
 | Uso | día a día | pruebas, hacking, referencia |
 
-Comparten el mismo [protocolo](PROTOCOL.md) y el mismo `~/.config/chora-remote/`.
+Comparten el mismo [protocolo](PROTOCOL.md) y el mismo `~/.config/kiku/`.
 
 ---
 
@@ -60,7 +60,7 @@ playlists con Navidrome; FiiO M21 (Android 13).
 
 ### Windows 10/11 x64
 
-1. Descarga `chora-remote-windows-x86_64.exe` del [último release](../../releases/latest).
+1. Descarga `kiku-remote-windows-x86_64.exe` del [último release](../../releases/latest).
 2. Ejecútalo. Requiere **WebView2** (incluido en Windows 11; en Windows 10, el
    *Evergreen Runtime* de Microsoft).
 3. La primera vez, escribe el PIN que muestra la app en el móvil.
@@ -71,16 +71,16 @@ No hay instalador: es un ejecutable portable.
 
 ```bash
 sudo pacman -S webkit2gtk-4.1 gtk3 libayatana-appindicator
-chmod +x chora-remote-linux-x86_64
-./chora-remote-linux-x86_64
+chmod +x kiku-remote-linux-x86_64
+./kiku-remote-linux-x86_64
 ```
 
 ### Linux — Ubuntu 24.04+ / Debian 13+
 
 ```bash
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1
-chmod +x chora-remote-linux-x86_64
-./chora-remote-linux-x86_64
+chmod +x kiku-remote-linux-x86_64
+./kiku-remote-linux-x86_64
 ```
 
 En **KDE Plasma** el icono de la bandeja funciona sin extensiones (StatusNotifier).
@@ -91,15 +91,15 @@ En **GNOME** necesitas la extensión *AppIndicator and KStatusNotifierItem*.
 ```bash
 cd rust
 cargo build --release
-./target/release/chora-remote
+./target/release/kiku-remote
 ```
 
 Sin las cabeceras de WebKit en el sistema (caso habitual en servidores), se compila en
 contenedor con la imagen incluida:
 
 ```bash
-docker build -t chora-tauri-builder -f rust/Dockerfile.build rust
-docker run --rm -v "$PWD/rust":/app -w /app chora-tauri-builder cargo build --release
+docker build -t kiku-tauri-builder -f rust/Dockerfile.build rust
+docker run --rm -v "$PWD/rust":/app -w /app kiku-tauri-builder cargo build --release
 ```
 
 ### Versión Python (desarrollo)
@@ -114,11 +114,11 @@ python3 -m venv .venv
 
 ## Uso
 
-1. **En el móvil**: abre Chora y pon algo a sonar (así arranca el servicio, que es donde
+1. **En el móvil**: abre kiku y pon algo a sonar (así arranca el servicio, que es donde
    vive el servidor de control).
-2. **En el PC**: lanza `chora-remote`.
+2. **En el PC**: lanza `kiku-remote`.
 3. Pulsa **Buscar dispositivo**. Si la red filtra multicast, escribe `ip:puerto` a mano.
-4. Escribe el **PIN de 6 dígitos** de la notificación de Chora. Solo hace falta una vez.
+4. Escribe el **PIN de 6 dígitos** de la notificación de kiku. Solo hace falta una vez.
 
 ![Panel de emparejamiento](docs/pairing.png)
 
@@ -146,7 +146,7 @@ Se intenta en cascada, porque en la práctica ninguna red es fiable:
 
 | Nivel | Mecanismo | Cuándo funciona |
 |---|---|---|
-| 1 | **mDNS** `_chora-remote._tcp` | redes con multicast bien configurado (instantáneo) |
+| 1 | **mDNS** `_kiku._tcp` | redes con multicast bien configurado (instantáneo) |
 | 2 | **broadcast UDP** `:30002` | redes sin IGMP snooping |
 | 3 | **escaneo TCP del /24** al puerto 30001 | siempre; ~2,5 s extra |
 
@@ -157,10 +157,10 @@ entre Wi-Fi y cable) y el escaneo encontró el móvil igualmente.
 También puedes fijar el dispositivo:
 
 ```bash
-CHORA_DEVICE=192.168.1.40:30001 chora-remote
+KIKU_DEVICE=192.168.1.40:30001 kiku-remote
 ```
 
-o elegirlo una vez en la UI (se recuerda en `~/.config/chora-remote/device`).
+o elegirlo una vez en la UI (se recuerda en `~/.config/kiku/device`).
 
 ---
 
@@ -171,9 +171,9 @@ o elegirlo una vez en la UI (se recuerda en `~/.config/chora-remote/device`).
 - **PIN de 6 dígitos**, de un solo uso, visible solo en la notificación del dispositivo.
   Se regenera al emparejar o al reiniciar el servicio.
 - **Token de 32 bytes**; la app guarda únicamente su **SHA-256**. El PC lo guarda en
-  `~/.config/chora-remote/token.json` con permisos `600`.
+  `~/.config/kiku/token.json` con permisos `600`.
 - **Solo LAN**. El puerto 30001 no debe exponerse a Internet (no hay TLS ni rate limit).
-- Desvincular: desde la notificación de Chora ("Desvincular PCs") o con
+- Desvincular: desde la notificación de kiku ("Desvincular PCs") o con
   `.venv/bin/python remote.py --unpair`.
 
 ---
@@ -221,7 +221,7 @@ Comandos: `play`, `pause`, `next`, `prev`, `seek`, `skipTo`, `shufflePlaylist`,
 |---|---|---|
 | "No encontré nada" | multicast y broadcast filtrados | usa `ip:puerto` manual |
 | "PIN incorrecto" | PIN viejo en una versión anterior a 1.31.10 | actualiza la app Android |
-| Conecta y cae al rato | el sistema mató el proceso de Chora | exclúyela del ahorro de batería |
+| Conecta y cae al rato | el sistema mató el proceso de kiku | exclúyela del ahorro de batería |
 | `Address already in use` | reinicio rápido del servicio | corregido con `SO_REUSEADDR` (≥1.31.4) |
 | El icono no aparece en GNOME | falta la extensión AppIndicator | instálala o usa KDE |
 | `Player is accessed on the wrong thread` | acceso a Media3 fuera del hilo principal | corregido en 1.31.4 |
@@ -258,4 +258,4 @@ curl -s http://127.0.0.1:8791/api/cmd?c=playAll && sleep 5 \
 
 MIT. La app Android de la que depende es un fork de
 [CraftWorksMC/Chora](https://github.com/CraftWorksMC/Chora) (Apache-2.0) con el
-servidor de control añadido: [AlPeFe/Chora](https://github.com/AlPeFe/Chora).
+servidor de control añadido: [AlPeFe/kiku](https://github.com/AlPeFe/kiku).

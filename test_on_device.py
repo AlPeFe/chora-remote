@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prueba en dispositivo real: instala el APK, arranca Chora, lee el PIN y empareja.
+"""Prueba en dispositivo real: instala el APK, arranca kiku, lee el PIN y empareja.
 
 Uso:
     .venv/bin/python test_on_device.py [ruta-al-apk]
@@ -18,9 +18,9 @@ import urllib.request
 
 ADB = str(pathlib.Path.home() / "Android/Sdk/platform-tools/adb")
 APK = sys.argv[1] if len(sys.argv) > 1 else str(
-    pathlib.Path.home() / "apps/chora/Chora-Remote-1.31.2.apk"
+    pathlib.Path.home() / "apps/kiku/kiku-1.31.10.apk"
 )
-PKG = "me.alpefe.chora"
+PKG = "me.alpefe.kiku"
 ACTIVITY = f"{PKG}/com.craftworks.music.MainActivity"
 
 

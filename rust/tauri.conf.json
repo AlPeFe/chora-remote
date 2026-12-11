@@ -1,15 +1,15 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Chora Remote",
+  "productName": "kiku",
   "version": "1.0.0",
-  "identifier": "me.alpefe.chora.remote",
+  "identifier": "me.alpefe.kiku.remote",
   "build": {
     "frontendDist": "ui"
   },
   "app": {
     "windows": [
       {
-        "title": "Chora Remote",
+        "title": "kiku",
         "width": 780,
         "height": 860,
         "resizable": true,

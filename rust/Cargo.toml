@@ -1,8 +1,8 @@
 [package]
-name = "chora-remote"
+name = "kiku-remote"
 version = "1.0.0"
 edition = "2021"
-description = "Mando de escritorio ligero para Chora (Subsonic/Navidrome) con control LAN"
+description = "Mando de escritorio ligero para kiku (Subsonic/Navidrome) con control LAN"
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }

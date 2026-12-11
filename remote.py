@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Chora Remote — mando de PC para la app Chora con control LAN.
+"""kiku — mando de PC para la app kiku con control LAN.
 
 Flujo:
   1. Descubre la app en la LAN (mDNS, o broadcast UDP de respaldo).
   2. Empareja una vez con el PIN de 6 dígitos que muestra la app.
-  3. Guarda el token en ~/.config/chora-remote/token.json y reconecta solo.
+  3. Guarda el token en ~/.config/kiku/token.json y reconecta solo.
 
 Uso:
   .venv/bin/python remote.py --discover          # busca y conecta
@@ -26,7 +26,7 @@ import websockets
 
 from discovery import discover
 
-CONFIG_DIR = pathlib.Path.home() / ".config" / "chora-remote"
+CONFIG_DIR = pathlib.Path.home() / ".config" / "kiku-remote"
 TOKEN_FILE = CONFIG_DIR / "token.json"
 
 STATE = {
@@ -236,7 +236,7 @@ def submit(coro_factory, timeout=6):
 HTML = """<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chora Remote</title>
+<title>kiku</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -274,7 +274,7 @@ pre{background:#0d1119;border:1px solid #232b3a;border-radius:10px;padding:10px;
 .item span{color:#8b97ab;font-size:11px;display:block}
 </style></head><body>
 <div class="card">
-  <h1>Chora Remote <span id="dot" class="pill off">...</span></h1>
+  <h1>kiku <span id="dot" class="pill off">...</span></h1>
   <div class="sub" id="dev"></div>
 
   <div class="pair" id="pairbox" style="display:none">
@@ -283,7 +283,7 @@ pre{background:#0d1119;border:1px solid #232b3a;border-radius:10px;padding:10px;
       <input id="pin" placeholder="PIN de 6 dígitos" maxlength="6">
       <button class="primary" onclick="pair()">Emparejar</button>
     </div>
-    <div class="hint">El PIN aparece en la notificación de Chora, en el móvil.</div>
+    <div class="hint">El PIN aparece en la notificación de kiku, en el móvil.</div>
   </div>
 
   <div class="now">
@@ -453,7 +453,7 @@ def main():
         return
 
     if args.discover or not args.device:
-        print("buscando Chora en la LAN...")
+        print("buscando kiku en la LAN...")
         devices = discover(5)
         if not devices:
             raise SystemExit("no encontré ningún dispositivo. Usa --device ip:puerto")
