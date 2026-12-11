@@ -6,3 +6,4 @@ captura-spotify.png
 rust/target/
 *.png
 !rust/icons/*.png
+!docs/*.png

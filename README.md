@@ -1,94 +1,261 @@
-# Chora Remote (PC)
+# Chora Remote
 
-Dos implementaciones del mismo mando, mismo [protocolo](PROTOCOL.md):
+![licencia](https://img.shields.io/badge/licencia-MIT-blue)
+![plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows-2ea043)
+![linux](https://img.shields.io/badge/linux-5,3%20MB-555)
+![windows](https://img.shields.io/badge/windows-3,8%20MB-555)
 
-| Versión | Stack | Tamaño | Cuándo |
-|---|---|---|---|
-| **Rust + Tauri** (`rust/`, recomendada) | binario único, ventana nativa + bandeja | **5,0 MB** | uso diario |
-| Python (`remote.py`) | script + navegador | ~10 MB de venv | pruebas y hacking |
+Mando de escritorio para **Chora**, la app Android de música autoalojada (Subsonic /
+Navidrome / OpenSubsonic). El móvil reproduce; el PC controla.
 
-## Versión Rust (ligera)
+```
+┌──────────────┐   HTTP 127.0.0.1:8791   ┌──────────────┐   WS :30001   ┌───────────────┐
+│  ventana     │ ──────────────────────> │   backend    │ ────────────> │  Chora        │
+│  (webview)   │                         │  (Rust/Py)   │               │  Android/DAP  │
+└──────────────┘                         └──────────────┘               └───────────────┘
+                                                 │
+                                                 └── mDNS · UDP :30002 · escaneo /24
+```
+
+No usa la nube, ni cuentas, ni un servidor intermedio: habla directo con la app por la LAN.
+
+---
+
+## Dos implementaciones
+
+| | **Rust + Tauri** (recomendada) | Python |
+|---|---|---|
+| Ruta | `rust/` | `remote.py` |
+| Ejecutable | binario único, ventana nativa + bandeja | script + navegador |
+| Tamaño | **5,3 MB** (Linux) · **3,8 MB** (Windows) | venv de ~10 MB |
+| Dependencias | webview del sistema | Python 3.11+ |
+| Uso | día a día | pruebas, hacking, referencia |
+
+Comparten el mismo [protocolo](PROTOCOL.md) y el mismo `~/.config/chora-remote/`.
+
+---
+
+## Estado
+
+Verificado contra un dispositivo real (Xiaomi Mi Note 10 Lite, Android 12) y contra
+redes reales:
+
+| Función | Estado |
+|---|---|
+| Descubrimiento (mDNS / UDP / escaneo) | ✔ encuentra el móvil en 5,3 s |
+| Emparejamiento por PIN + token persistente | ✔ |
+| Estado en vivo (título, artista, posición, duración) | ✔ |
+| Cola real y salto a cualquier pista | ✔ |
+| `next` / `prev` / `pause` / `play` / `seek` | ✔ |
+| Biblioteca: canciones, álbumes, filtro | ✔ |
+| Bandeja: cerrar oculta, menú de control | ✔ Linux (probado con Xvfb) |
+| Doze / App Standby con música sonando | ✔ la conexión no se pierde |
+
+No verificado todavía: ejecución en un Windows real (compila en CI con `PE32+ GUI`);
+playlists con Navidrome; FiiO M21 (Android 13).
+
+---
+
+## Instalación
+
+### Windows 10/11 x64
+
+1. Descarga `chora-remote-windows-x86_64.exe` del [último release](../../releases/latest).
+2. Ejecútalo. Requiere **WebView2** (incluido en Windows 11; en Windows 10, el
+   *Evergreen Runtime* de Microsoft).
+3. La primera vez, escribe el PIN que muestra la app en el móvil.
+
+No hay instalador: es un ejecutable portable.
+
+### Linux — Arch, CachyOS, Manjaro
 
 ```bash
-cd rust && cargo build --release     # o con Docker, ver rust/README.md
+sudo pacman -S webkit2gtk-4.1 gtk3 libayatana-appindicator
+chmod +x chora-remote-linux-x86_64
+./chora-remote-linux-x86_64
+```
+
+### Linux — Ubuntu 24.04+ / Debian 13+
+
+```bash
+sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1
+chmod +x chora-remote-linux-x86_64
+./chora-remote-linux-x86_64
+```
+
+En **KDE Plasma** el icono de la bandeja funciona sin extensiones (StatusNotifier).
+En **GNOME** necesitas la extensión *AppIndicator and KStatusNotifierItem*.
+
+### Desde el código
+
+```bash
+cd rust
+cargo build --release
 ./target/release/chora-remote
 ```
 
-Abre una ventana nativa con la misma UI. Requiere `libwebkit2gtk-4.1-0`,
-`libsoup-3.0-0` y `libgtk-3-0` en el sistema. `CHORA_DEVICE=ip:30001` fuerza el
-dispositivo y `CHORA_HEADLESS=1` arranca solo el backend (útil por SSH).
+Sin las cabeceras de WebKit en el sistema (caso habitual en servidores), se compila en
+contenedor con la imagen incluida:
 
-
-Mando de escritorio para la app [Chora](https://github.com/CraftWorksMC/Chora) forkeada
-con control LAN. Descubre el dispositivo en la red, se empareja con un PIN y lo maneja
-desde el navegador: transporte, playlists, álbum y estado en vivo.
-
-```
-navegador ──HTTP──> remote.py ──WS :30001──> Chora (Android/DAP)
-                        └──mDNS/UDP :30002──> descubrimiento
+```bash
+docker build -t chora-tauri-builder -f rust/Dockerfile.build rust
+docker run --rm -v "$PWD/rust":/app -w /app chora-tauri-builder cargo build --release
 ```
 
-## Instalación
+### Versión Python (desarrollo)
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+.venv/bin/python remote.py --discover
 ```
+
+---
 
 ## Uso
 
+1. **En el móvil**: abre Chora y pon algo a sonar (así arranca el servicio, que es donde
+   vive el servidor de control).
+2. **En el PC**: lanza `chora-remote`.
+3. Pulsa **Buscar dispositivo**. Si la red filtra multicast, escribe `ip:puerto` a mano.
+4. Escribe el **PIN de 6 dígitos** de la notificación de Chora. Solo hace falta una vez.
+
+![Panel de emparejamiento](docs/pairing.png)
+
+A partir de ahí, el mando se abre directo:
+
+![Mando](docs/ui.png)
+
+### Qué puedes hacer
+
+| Zona | Acción |
+|---|---|
+| **Ahora suena** | título, artista, álbum, barra de progreso y tiempos |
+| **Controles** | aleatorio, anterior, play/pausa, siguiente, toda la biblioteca |
+| **Cola** | pistas cargadas en el móvil; tocar una salta a ella |
+| **Playlists / Álbumes / Canciones** | biblioteca del dispositivo con filtro; tocar reproduce |
+| **Bandeja** | Abrir · Anterior · Reproducir · Pausar · Siguiente · Salir |
+
+Cerrar la ventana **no cierra la app**: se oculta en la bandeja y sigue controlando.
+
+---
+
+## Descubrimiento
+
+Se intenta en cascada, porque en la práctica ninguna red es fiable:
+
+| Nivel | Mecanismo | Cuándo funciona |
+|---|---|---|
+| 1 | **mDNS** `_chora-remote._tcp` | redes con multicast bien configurado (instantáneo) |
+| 2 | **broadcast UDP** `:30002` | redes sin IGMP snooping |
+| 3 | **escaneo TCP del /24** al puerto 30001 | siempre; ~2,5 s extra |
+
+Cada IP abierta se valida con el handshake WebSocket, así que no aparecen falsos
+positivos. En la red de pruebas, mDNS y broadcast **no cruzaban** (multicast filtrado
+entre Wi-Fi y cable) y el escaneo encontró el móvil igualmente.
+
+También puedes fijar el dispositivo:
+
 ```bash
-# 1) busca en la LAN y abre el mando
-.venv/bin/python remote.py --discover
-
-# 2) o con IP fija y PIN directo
-.venv/bin/python remote.py --device 192.168.1.50:30001 --pin 123456
-
-# 3) olvidar este PC (borra el token local)
-.venv/bin/python remote.py --unpair
+CHORA_DEVICE=192.168.1.40:30001 chora-remote
 ```
 
-Abre `http://127.0.0.1:8791`. Si no está emparejado, pide el PIN que muestra la app
-en su notificación.
+o elegirlo una vez en la UI (se recuerda en `~/.config/chora-remote/device`).
 
-El mando funciona como un reproductor remoto al estilo Spotify Connect:
+---
 
-- **Ahora suena**: titulo, artista, album, barra de progreso y tiempos en vivo.
-- **Cola**: las pistas cargadas en el movil, con la actual marcada; tocar una salta a ella.
-- **Playlists / Albumes / Canciones**: la biblioteca del dispositivo, con filtro; tocar
-  reproduce en el movil.
-- Controles: shuffle, anterior, play/pausa, siguiente y "reproducir toda la biblioteca".
-- Sin campos de ID: todo se elige de las listas, igual que en la app movil.
+## Seguridad
 
-## Emparejamiento
+- **Emparejamiento obligatorio**: sin `auth` o `pair` válidos, el servidor cierra la
+  conexión (código 1008) y no entrega ni el estado.
+- **PIN de 6 dígitos**, de un solo uso, visible solo en la notificación del dispositivo.
+  Se regenera al emparejar o al reiniciar el servicio.
+- **Token de 32 bytes**; la app guarda únicamente su **SHA-256**. El PC lo guarda en
+  `~/.config/chora-remote/token.json` con permisos `600`.
+- **Solo LAN**. El puerto 30001 no debe exponerse a Internet (no hay TLS ni rate limit).
+- Desvincular: desde la notificación de Chora ("Desvincular PCs") o con
+  `.venv/bin/python remote.py --unpair`.
 
-- PIN de 6 dígitos, caduca a los 5 minutos, se regenera al emparejar.
-- Token de 32 bytes, guardado en `~/.config/chora-remote/token.json` (600).
-- Reconexión automática: no vuelve a pedir PIN salvo que la app te desvincule.
-- La app guarda solo el SHA-256 del token.
+---
 
-Protocolo completo: [PROTOCOL.md](PROTOCOL.md).
+## API local
 
-## Probar sin el dispositivo
+El backend sirve la UI y una API mínima en `127.0.0.1:8791` (útil para scripts):
+
+| Endpoint | Devuelve |
+|---|---|
+| `GET /api/state` | conexión, autorización y `currentTrack` |
+| `GET /api/library?kind=getQueue\|getPlaylists\|getAlbums\|getSongs` | listas |
+| `GET /api/cmd?c=<comando>&data=<dato>` | ejecuta un comando |
+| `GET /api/pair?pin=123456` | empareja y guarda el token |
+| `GET /api/discover` | dispositivos encontrados |
+| `GET /api/device?addr=ip:puerto` | fija el dispositivo |
+
+Comandos: `play`, `pause`, `next`, `prev`, `seek`, `skipTo`, `shufflePlaylist`,
+`playSong`, `playAlbum`, `playPlaylist`, `playAll`, `playLibrary`, `state`.
+
+---
+
+## Estructura
+
+```
+.
+├── rust/                  # implementación recomendada
+│   ├── src/main.rs        # backend: WS, HTTP, descubrimiento, bandeja
+│   ├── ui/index.html      # interfaz (embebida en el binario)
+│   ├── icons/
+│   └── Dockerfile.build   # compilación sin cabeceras en el host
+├── remote.py              # implementación Python
+├── discovery.py           # mDNS + UDP para Python
+├── mock_device.py         # simulador del dispositivo (sin móvil)
+├── ui.html                # UI servida por la versión Python
+├── PROTOCOL.md            # contrato entre app y mando
+└── .github/workflows/     # CI: Linux + Windows y release al etiquetar
+```
+
+---
+
+## Problemas conocidos
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| "No encontré nada" | multicast y broadcast filtrados | usa `ip:puerto` manual |
+| "PIN incorrecto" | PIN viejo en una versión anterior a 1.31.10 | actualiza la app Android |
+| Conecta y cae al rato | el sistema mató el proceso de Chora | exclúyela del ahorro de batería |
+| `Address already in use` | reinicio rápido del servicio | corregido con `SO_REUSEADDR` (≥1.31.4) |
+| El icono no aparece en GNOME | falta la extensión AppIndicator | instálala o usa KDE |
+| `Player is accessed on the wrong thread` | acceso a Media3 fuera del hilo principal | corregido en 1.31.4 |
+
+---
+
+## Desarrollo
+
+Sin dispositivo real:
 
 ```bash
-.venv/bin/python mock_device.py     # PIN 123456, mDNS + UDP + WS
+.venv/bin/python mock_device.py     # PIN 123456 · WS + mDNS + UDP
 .venv/bin/python remote.py --discover
 ```
 
 El simulador imita el `RemoteControlServer` de la app: mismo handshake, mismo
 emparejamiento y mismos comandos.
 
-## Estado verificado
+Tests manuales que se usaron para validar (repetibles):
 
-Probado contra `mock_device.py` (2026-12-11):
+```bash
+# ¿responde el estado?
+curl -s http://127.0.0.1:8791/api/state
+# ¿ve el móvil?
+curl -s http://127.0.0.1:8791/api/discover
+# ¿suena y avanza?
+curl -s http://127.0.0.1:8791/api/cmd?c=playAll && sleep 5 \
+  && curl -s http://127.0.0.1:8791/api/state
+```
 
-- descubrimiento por mDNS y por UDP ✔
-- PIN incorrecto rechazado ✔
-- PIN correcto → token emitido y guardado con permisos 600 ✔
-- comando sin emparejar → 403 ✔
-- `next`/`prev` cambian el track ✔
-- reconexión con token guardado, sin PIN ✔
-- `--unpair` borra el token ✔
+---
 
-No probado todavía contra el FiiO M21 real: falta instalar el APK del fork.
+## Licencia
+
+MIT. La app Android de la que depende es un fork de
+[CraftWorksMC/Chora](https://github.com/CraftWorksMC/Chora) (Apache-2.0) con el
+servidor de control añadido: [AlPeFe/Chora](https://github.com/AlPeFe/Chora).
