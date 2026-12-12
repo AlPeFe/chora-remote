@@ -42,12 +42,13 @@ redes reales:
 
 | Función | Estado |
 |---|---|
-| Descubrimiento (mDNS / UDP / escaneo) | ✔ encuentra el móvil en 5,3 s |
-| Emparejamiento por PIN + token persistente | ✔ |
-| Estado en vivo (título, artista, posición, duración) | ✔ |
-| Cola real y salto a cualquier pista | ✔ |
-| `next` / `prev` / `pause` / `play` / `seek` | ✔ |
-| Biblioteca: canciones, álbumes, filtro | ✔ |
+| Descubrimiento (mDNS / UDP deduplicado / escaneo) | ✔ encuentra el móvil en 5,3 s |
+| Emparejamiento por PIN + token persistente + desvinculación | ✔ |
+| Estado en vivo (título, artista, posición, duración, volumen, repetición) | ✔ |
+| Cola real (saltar, añadir, reproducir siguiente, quitar, vaciar) | ✔ |
+| `next` / `prev` / `pause` / `play` / `seek` interactivo / volumen | ✔ |
+| Playlists: detalle, crear, añadir/quitar canciones y eliminar (Navidrome/Subsonic) | ✔ |
+| Biblioteca: álbumes (con vista de pistas), canciones y búsqueda en servidor | ✔ |
 | Bandeja: cerrar oculta, menú de control | ✔ Linux (probado con Xvfb) |
 | Doze / App Standby con música sonando | ✔ la conexión no se pierde |
 
@@ -130,10 +131,11 @@ A partir de ahí, el mando se abre directo:
 
 | Zona | Acción |
 |---|---|
-| **Ahora suena** | título, artista, álbum, barra de progreso y tiempos |
-| **Controles** | aleatorio, anterior, play/pausa, siguiente, toda la biblioteca |
-| **Cola** | pistas cargadas en el móvil; tocar una salta a ella |
-| **Playlists / Álbumes / Canciones** | biblioteca del dispositivo con filtro; tocar reproduce |
+| **Ahora suena** | título, artista, álbum, barra de progreso interactiva (`seek`) y tiempos |
+| **Controles** | aleatorio, anterior, play/pausa, siguiente, repetición (`off`/`all`/`one`) y slider de volumen |
+| **Cola** | pistas cargadas en el móvil; saltar, quitar pistas o vaciar la cola |
+| **Playlists** | ver pistas de cada playlist, crear/eliminar playlists y añadir o quitar canciones (Navidrome/Subsonic) |
+| **Álbumes / Canciones / Buscar** | explorar pistas de un álbum, buscar en todo el servidor, añadir a cola (`+`), reproducir siguiente (`⏭`) o añadir a playlist (`☰`) |
 | **Bandeja** | Abrir · Anterior · Reproducir · Pausar · Siguiente · Salir |
 
 Cerrar la ventana **no cierra la app**: se oculta en la bandeja y sigue controlando.
@@ -184,15 +186,18 @@ El backend sirve la UI y una API mínima en `127.0.0.1:8791` (útil para scripts
 
 | Endpoint | Devuelve |
 |---|---|
-| `GET /api/state` | conexión, autorización y `currentTrack` |
-| `GET /api/library?kind=getQueue\|getPlaylists\|getAlbums\|getSongs` | listas |
-| `GET /api/cmd?c=<comando>&data=<dato>` | ejecuta un comando |
+| `GET /api/state` | conexión, autorización, `supports_playlists` y `currentTrack` |
+| `GET /api/library?kind=getQueue\|getPlaylists\|getPlaylistSongs\|getAlbums\|getAlbumSongs\|getSongs\|search&data=<arg>` | listas, detalle y resultados de búsqueda |
+| `GET /api/cmd?c=<comando>&data=<dato>` | ejecuta un comando (con correlación `reqId`) |
 | `GET /api/pair?pin=123456` | empareja y guarda el token |
+| `GET /api/unpair` | desvincula este PC y borra el token |
 | `GET /api/discover` | dispositivos encontrados |
 | `GET /api/device?addr=ip:puerto` | fija el dispositivo |
 
-Comandos: `play`, `pause`, `next`, `prev`, `seek`, `skipTo`, `shufflePlaylist`,
-`playSong`, `playAlbum`, `playPlaylist`, `playAll`, `playLibrary`, `state`.
+Comandos:
+- **Reproducción**: `play`, `pause`, `next`, `prev`, `seek`, `skipTo`, `shufflePlaylist`, `repeatMode`, `volume`, `state`.
+- **Playlists**: `getPlaylists`, `getPlaylistSongs`, `playPlaylist`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `deletePlaylist`.
+- **Biblioteca y cola**: `getAlbums`, `getAlbumSongs`, `playAlbum`, `getSongs`, `search`, `playSong`, `playAll`, `playLibrary`, `getQueue`, `addToQueue`, `playNext`, `removeFromQueue`, `moveQueueItem`, `clearQueue`.
 
 ---
 
