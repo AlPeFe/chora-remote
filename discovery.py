@@ -1,7 +1,7 @@
 """Descubrimiento del servidor de kiku en la LAN.
 
 Dos mecanismos, en orden:
- 1. mDNS/DNS-SD (`_kiku._tcp`) — lo que anuncia la app Android.
+ 1. mDNS/DNS-SD (`_kiku._tcp`, con respaldo legacy `_chora-remote._tcp`).
  2. UDP broadcast de respaldo, para redes donde el multicast está bloqueado
     (IGMP snooping en muchos routers domésticos).
 
@@ -14,19 +14,19 @@ import json
 import socket
 import time
 
-SERVICE_TYPE = "_kiku._tcp.local."
+SERVICE_TYPES = ("_kiku._tcp.local.", "_chora-remote._tcp.local.")
 DISCOVERY_PORT = 30002
-MAGIC = b"KIKU_DISCOVER"
+MAGICS = (b"KIKU_DISCOVER", b"CHORA_REMOTE_DISCOVER")
 
 
 def discover_mdns(timeout: float = 4.0) -> list[dict]:
-    """Devuelve [{name, host, port, source:'mdns'}]."""
+    """Devuelve [{name, ip, host, port, source:'mdns'}]."""
     try:
         from zeroconf import ServiceBrowser, ServiceListener, Zeroconf
     except ImportError:
         return []
 
-    found: dict[str, dict] = {}
+    found: dict[tuple[str, int], dict] = {}
 
     class _Listener(ServiceListener):
         def add_service(self, zc, type_, name):
@@ -36,10 +36,13 @@ def discover_mdns(timeout: float = 4.0) -> list[dict]:
             addrs = info.parsed_addresses()
             if not addrs:
                 return
-            found[name] = {
-                "name": (info.properties or {}).get(b"name", b"").decode() or name,
-                "host": addrs[0],
-                "port": info.port,
+            ip = addrs[0]
+            port = info.port
+            found[(ip, port)] = {
+                "name": (info.properties or {}).get(b"name", b"").decode() or name.split(".")[0],
+                "ip": ip,
+                "host": ip,
+                "port": port,
                 "source": "mdns",
             }
 
@@ -47,11 +50,13 @@ def discover_mdns(timeout: float = 4.0) -> list[dict]:
             self.add_service(zc, type_, name)
 
         def remove_service(self, zc, type_, name):
-            found.pop(name, None)
+            pass
 
     zc = Zeroconf()
     try:
-        ServiceBrowser(zc, SERVICE_TYPE, _Listener())
+        listener = _Listener()
+        for svc in SERVICE_TYPES:
+            ServiceBrowser(zc, svc, listener)
         time.sleep(timeout)
     finally:
         zc.close()
@@ -59,13 +64,14 @@ def discover_mdns(timeout: float = 4.0) -> list[dict]:
 
 
 def discover_udp(timeout: float = 2.5) -> list[dict]:
-    """Broadcast de respaldo."""
+    """Broadcast de respaldo, deduplicado por (ip, port)."""
     found: list[dict] = []
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     s.settimeout(0.4)
     try:
-        s.sendto(MAGIC, ("255.255.255.255", DISCOVERY_PORT))
+        for magic in MAGICS:
+            s.sendto(magic, ("255.255.255.255", DISCOVERY_PORT))
         end = time.time() + timeout
         seen = set()
         while time.time() < end:
@@ -77,14 +83,17 @@ def discover_udp(timeout: float = 2.5) -> list[dict]:
                 payload = json.loads(data.decode())
             except Exception:
                 continue
-            key = (payload.get("ip") or addr[0], payload.get("port"))
+            ip = payload.get("ip") or addr[0]
+            port = int(payload.get("port", 30001))
+            key = (ip, port)
             if key in seen:
                 continue
             seen.add(key)
             found.append({
                 "name": payload.get("name") or addr[0],
-                "host": payload.get("ip") or addr[0],
-                "port": payload.get("port", 30001),
+                "ip": ip,
+                "host": ip,
+                "port": port,
                 "source": "udp",
             })
     finally:
@@ -97,10 +106,9 @@ def discover(timeout: float = 4.0, allow_udp: bool = True) -> list[dict]:
     devices = discover_mdns(timeout)
     if not devices and allow_udp:
         devices = discover_udp()
-    # dedupe por host:port
     out, seen = [], set()
     for d in devices:
-        k = (d["host"], d["port"])
+        k = (d["ip"], d["port"])
         if k not in seen:
             seen.add(k)
             out.append(d)
@@ -109,4 +117,4 @@ def discover(timeout: float = 4.0, allow_udp: bool = True) -> list[dict]:
 
 if __name__ == "__main__":
     for d in discover():
-        print(f'{d["name"]}  ->  ws://{d["host"]}:{d["port"]}   ({d["source"]})')
+        print(f'{d["name"]}  ->  ws://{d["ip"]}:{d["port"]}   ({d["source"]})')
