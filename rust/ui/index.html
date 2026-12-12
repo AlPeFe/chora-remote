@@ -1,174 +1,899 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>kiku</title>
+<title>kiku · remote</title>
 <style>
-:root{color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;font:15px/1.45 system-ui,-apple-system,sans-serif;background:#0b0e14;color:#e7ecf3;
-     display:flex;justify-content:center;padding:18px}
-.app{width:100%;max-width:740px}
-.topbar{display:flex;gap:8px;margin-bottom:12px}
-.topbar button{padding:8px 12px;font-size:12.5px}
-.card{background:#141a24;border:1px solid #222c3c;border-radius:18px;padding:18px;margin-bottom:14px}
-.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px}
-h1{font-size:16px;margin:0;letter-spacing:.2px}
-.pill{font-size:11px;padding:2px 9px;border-radius:99px;vertical-align:middle}
-.on{background:#123a24;color:#4ade80;border:1px solid #1e6b40}
-.off{background:#3a1620;color:#f87171;border:1px solid #6b1e2c}
-.warn{background:#3a3116;color:#fbbf24;border:1px solid #6b551e}
-.dev{font-size:11px;color:#7d8a9e;text-align:right}
-.now{display:flex;gap:16px;align-items:center}
-.cover{width:80px;height:80px;border-radius:12px;flex:0 0 80px;
-       background:linear-gradient(140deg,#1d3a5f,#0f1724);display:grid;place-items:center;
-       font-size:28px;color:#3f5a7d}
-.meta{min-width:0;flex:1}
-.meta b{display:block;font-size:18px;line-height:1.25;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meta .a{color:#9aa7ba;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar-wrap{padding:8px 0 4px;cursor:pointer}
-.bar{height:6px;background:#222c3c;border-radius:99px;overflow:hidden}
-.bar i{display:block;height:100%;background:#3b82f6;width:0;transition:width .25s linear}
-.times{display:flex;justify-content:space-between;font-size:11px;color:#7d8a9e;font-variant-numeric:tabular-nums}
-.controls{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
-.vol-row{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12px;color:#8b97ab}
-.vol-row input[type=range]{flex:1;margin:0;padding:0;accent-color:#3b82f6;cursor:pointer}
-button{font:inherit;font-weight:600;padding:10px 8px;border-radius:11px;cursor:pointer;
-       border:1px solid #2b3548;background:#1b2432;color:#e7ecf3;transition:.12s}
-button:hover{background:#243047}
-button:active{transform:scale(.98)}
-button.play{background:#3b82f6;border-color:#3b82f6;color:#fff}
-button.play:hover{background:#4b8ef8}
-button.active{background:#1c3254;border-color:#3b82f6;color:#93c5fd}
-button.danger{border-color:#5b2330;color:#fca5a5}
-button.danger:hover{background:#3a1620}
-button.sm{padding:4px 8px;font-size:11.5px;border-radius:8px;font-weight:500}
-.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-.tabs button{flex:1;min-width:74px;padding:8px 6px;font-size:12.5px}
-.tabs button.sel{background:#22304a;border-color:#3b5a8a;color:#fff}
-input[type=text],input:not([type]){width:100%;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid #2b3548;
-      background:#0b0e14;color:#e7ecf3;margin-bottom:10px}
-.subbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.subbar .title{font-size:13.5px;font-weight:600;color:#fff}
-.subbar .actions{display:flex;gap:6px;flex-wrap:wrap}
-.list{max-height:46vh;overflow:auto;border:1px solid #222c3c;border-radius:12px;background:#0b0e14}
-.it{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #161e2b;cursor:pointer}
-.it:last-child{border-bottom:0}
-.it:hover{background:#151f2e}
-.it.cur{background:#132a45}
-.it.cur .t{color:#7db2ff}
-.it-main{min-width:0;flex:1}
-.it-act{display:flex;gap:4px;flex:0 0 auto}
-.t{font-size:13.5px;color:#e7ecf3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.s{font-size:11px;color:#7d8a9e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.n{font-size:11px;color:#5f6b7d;width:22px;text-align:right;flex:0 0 22px}
-.empty{padding:18px;color:#6b7688;font-size:12.5px;text-align:center}
-.hint{font-size:11px;color:#6b7688;margin-top:10px}
-.pair{background:#1a1508;border:1px solid #6b551e;border-radius:12px;padding:14px;margin-bottom:14px;font-size:13px}
-.row2{display:flex;gap:8px}
-.row2 input{margin-bottom:0}
-.dev-it{padding:7px 10px;border:1px solid #2b3548;border-radius:9px;margin-top:6px;cursor:pointer;background:#0b0e14}
-.dev-it:hover{background:#182234}
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;place-items:center;padding:18px;z-index:20}
-.modal-bg.open{display:grid}
-.modal{width:100%;max-width:420px;background:#141a24;border:1px solid #2b3548;border-radius:16px;padding:16px}
-.modal h3{margin:0 0 10px;font-size:14.5px}
+@font-face {
+  font-family: "OpenMono";
+  src: url("/fonts/OpenMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenMono";
+  src: url("/fonts/OpenMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenMonoCondensed";
+  src: url("/fonts/OpenMono-CondensedBold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #141513;
+  --band: #10110f;
+  --tile: #1d1f1c;
+  --tile-hover: #242723;
+  --tile-sub: #161815;
+  --ink: #e8e9e3;
+  --ink-soft: #b6b8b0;
+  --muted: #82857c;
+  --hairline: rgba(232, 233, 227, 0.12);
+  --hairline-strong: rgba(232, 233, 227, 0.22);
+  --grid-line: rgba(232, 233, 227, 0.045);
+  --well-inner: rgba(232, 233, 227, 0.04);
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.22);
+
+  --amber: #f4d35e;
+  --on-amber: #1c190c;
+  --lime: #a3e67a;
+  --on-lime: #111f0a;
+  --coral: #f58a6c;
+  --on-coral: #1c0f0c;
+
+  --mono: "OpenMono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --kicker: "OpenMonoCondensed", "OpenMono", ui-monospace, monospace;
+  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #d9dad3;
+    --band: #d3d4cd;
+    --tile: #f6f6f2;
+    --tile-hover: #ecece6;
+    --tile-sub: #ededE7;
+    --ink: #1e1f1c;
+    --ink-soft: #43453f;
+    --muted: #676962;
+    --hairline: rgba(30, 31, 28, 0.14);
+    --hairline-strong: rgba(30, 31, 28, 0.26);
+    --grid-line: rgba(30, 31, 28, 0.06);
+    --well-inner: rgba(255, 255, 255, 0.65);
+    --shadow: 0 1px 0 rgba(30, 31, 28, 0.08), 0 8px 20px rgba(30, 31, 28, 0.07);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #d9dad3;
+  --band: #d3d4cd;
+  --tile: #f6f6f2;
+  --tile-hover: #ecece6;
+  --tile-sub: #edede7;
+  --ink: #1e1f1c;
+  --ink-soft: #43453f;
+  --muted: #676962;
+  --hairline: rgba(30, 31, 28, 0.14);
+  --hairline-strong: rgba(30, 31, 28, 0.26);
+  --grid-line: rgba(30, 31, 28, 0.06);
+  --well-inner: rgba(255, 255, 255, 0.65);
+  --shadow: 0 1px 0 rgba(30, 31, 28, 0.08), 0 8px 20px rgba(30, 31, 28, 0.07);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Cabecera + banda arquitectónica con cuadrícula ortogonal */
+.band {
+  background-color: var(--band);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  border-bottom: 1px solid var(--hairline);
+  padding: 16px 18px 18px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.main {
+  padding: 16px 18px 24px;
+}
+
+/* Top bar / Brand lockup */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.logo-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--amber);
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  box-shadow: inset 0 0 0 1px rgba(28, 25, 12, 0.14);
+}
+
+.brand-text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-name {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.kicker {
+  font-family: var(--kicker);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.dev-tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Micro-pills funcionales */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--kicker);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 4px;
+  line-height: 1.4;
+}
+
+.pill.on { background: var(--lime); color: var(--on-lime); }
+.pill.warn { background: var(--amber); color: var(--on-amber); }
+.pill.off { background: var(--coral); color: var(--on-coral); }
+.pill.mono {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--hairline);
+}
+
+/* Módulos táctiles (.well) */
+.well {
+  background: var(--tile);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--well-inner), var(--shadow);
+  padding: 16px;
+}
+
+.well + .well { margin-top: 14px; }
+
+.well-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Paneles de emparejamiento / descubrimiento */
+.drawer {
+  background: var(--tile-sub);
+  border: 1px solid var(--hairline-strong);
+  border-left: 3px solid var(--amber);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.drawer-title {
+  font-family: var(--kicker);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.drawer-desc {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+/* Deck NOW PLAYING */
+.now {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.deck-art {
+  width: 76px;
+  height: 76px;
+  border-radius: 8px;
+  flex: 0 0 76px;
+  background-color: var(--tile-sub);
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--hairline);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.deck-art svg { width: 42px; height: 42px; color: var(--muted); transition: color 0.2s; }
+.deck-art.playing { border-color: var(--amber); }
+.deck-art.playing svg { color: var(--amber); }
+
+@keyframes wave-pulse {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.76); }
+}
+
+.deck-art.playing .wave-path {
+  transform-origin: center;
+  animation: wave-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-art.playing .wave-path { animation: none; }
+}
+
+.meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.track-title {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-sub {
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-badges {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+/* Barra de progreso */
+.bar-wrap {
+  padding: 12px 0 6px;
+  cursor: pointer;
+}
+
+.bar {
+  height: 4px;
+  background: var(--hairline-strong);
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+  width: 0;
+  transition: width 0.2s linear;
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Botones e iconos SVG */
+button {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--hairline);
+  background: var(--tile-sub);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+button:hover {
+  background: var(--tile-hover);
+  border-color: var(--hairline-strong);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
+button:active { transform: translateY(0.5px); }
+
+button.icon-btn {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+button.primary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--on-amber);
+}
+
+button.primary:hover {
+  filter: brightness(0.95);
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+button.active {
+  border-color: var(--amber);
+  color: var(--amber);
+  background: var(--tile-sub);
+}
+
+:root[data-theme="light"] button.active {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) button.active {
+    background: var(--amber);
+    color: var(--on-amber);
+  }
+}
+
+button.danger {
+  color: var(--coral);
+  border-color: rgba(245, 138, 108, 0.35);
+}
+button.danger:hover {
+  background: rgba(245, 138, 108, 0.12);
+  border-color: var(--coral);
+}
+
+button.sm {
+  padding: 4px 7px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+
+svg.ic {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+}
+
+/* Transporte + volumen */
+.transport-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  flex: 1;
+  min-width: 240px;
+}
+
+.controls button {
+  height: 38px;
+  padding: 0;
+}
+
+.vol-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 165px;
+  color: var(--muted);
+}
+
+.vol-box input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 3px;
+  background: var(--hairline-strong);
+  border-radius: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.vol-box input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--amber);
+  border: 1px solid var(--on-amber);
+}
+
+.vol-box input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--amber);
+  border: 1px solid var(--on-amber);
+}
+
+.vol-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+/* Tabs con índice 01-05 */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+  padding-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  flex: 1;
+  min-width: 84px;
+  padding: 7px 8px;
+  font-family: var(--kicker);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.tabs button:hover {
+  color: var(--ink);
+  background: var(--tile-hover);
+}
+
+.tabs button.sel {
+  background: var(--tile-sub);
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--amber);
+}
+
+.tab-idx {
+  font-family: var(--mono);
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+/* Inputs */
+input[type="text"], input:not([type]) {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--hairline);
+  background: var(--tile-sub);
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+
+input::placeholder { color: var(--muted); }
+
+.row2 { display: flex; gap: 8px; }
+.row2 input { margin-bottom: 0; }
+
+/* Subbarra contextual */
+.subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.subbar-title {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.subbar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Lista de pistas / playlists / álbumes */
+.list {
+  max-height: 44vh;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--tile-sub);
+}
+
+.it {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.it:last-child { border-bottom: 0; }
+.it:hover { background: var(--tile-hover); }
+
+.it.cur {
+  box-shadow: inset 3px 0 0 var(--amber);
+  background: var(--tile-hover);
+}
+
+.it.cur .n { color: var(--amber); }
+
+.n {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  width: 24px;
+  text-align: right;
+  flex: 0 0 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.it-main { min-width: 0; flex: 1; }
+
+.t {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.s {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it-act { display: flex; gap: 4px; flex: 0 0 auto; }
+
+.empty {
+  padding: 20px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.dev-it {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  margin-top: 6px;
+  cursor: pointer;
+  background: var(--tile);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.dev-it:hover { border-color: var(--amber); }
+
+.err-bar {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--coral);
+  min-height: 16px;
+}
+
+/* Modal */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 11, 9, 0.72);
+  display: none;
+  place-items: center;
+  padding: 18px;
+  z-index: 30;
+}
+
+.modal-bg.open { display: grid; }
+
+.modal {
+  width: 100%;
+  max-width: 400px;
+}
+
+.footer {
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
 </style></head><body>
-<div class="app">
 
-  <div class="topbar">
-    <button style="flex:1" onclick="doDiscover()">Buscar dispositivo</button>
-    <button onclick="cmd('playAll')" title="Reproducir toda la biblioteca en aleatorio">Biblioteca aleatoria</button>
-    <button class="danger" onclick="doUnpair()" title="Olvidar emparejamiento">Desvincular</button>
-  </div>
+<div class="band">
+  <div class="wrap">
+    <div class="header">
+      <div class="brand">
+        <div class="logo-tile" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+            <path d="M5 16 C 7.5 7, 11.5 7, 14 16 C 16.5 25, 20.5 25, 23 16 C 24.5 10.5, 26 11, 27 16"
+                  stroke="#1c190c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">kiku</span>
+          <span class="kicker">remote · arc</span>
+        </div>
+      </div>
 
-  <div class="card">
-    <div class="head">
-      <h1>kiku <span id="dot" class="pill off">…</span></h1>
-      <span class="dev" id="dev"></span>
+      <div class="header-right">
+        <span class="dev-tag" id="dev">—</span>
+        <span id="dot" class="pill off">offline</span>
+        <button class="icon-btn" onclick="doDiscover()" title="Buscar dispositivo en LAN">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></svg>
+          <span>LAN</span>
+        </button>
+        <button class="icon-btn" onclick="cmd('playAll')" title="Reproducir toda la biblioteca en aleatorio">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h10M18 14l3 3-3 3"/></svg>
+          <span>ALL</span>
+        </button>
+        <button class="icon-btn danger" onclick="doUnpair()" title="Desvincular este PC">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Alternar Charcoal / Stone">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
     </div>
 
-    <div id="pairbox" class="pair" style="display:none">
-      <b style="color:#fbbf24">Emparejar este PC</b>
-      <div class="s" style="margin:4px 0 10px">Escribe el PIN de 6 dígitos que muestra kiku en la notificación del móvil.</div>
+    <div id="pairbox" class="drawer" style="display:none">
+      <div class="drawer-title">Emparejar PC</div>
+      <div class="drawer-desc">Introduce el PIN de 6 dígitos que muestra kiku en la notificación del dispositivo.</div>
       <div class="row2">
-        <input id="pin" placeholder="PIN de 6 dígitos" maxlength="6" inputmode="numeric">
-        <button class="play" onclick="doPair()">Emparejar</button>
+        <input id="pin" placeholder="000000" maxlength="6" inputmode="numeric">
+        <button class="primary" onclick="doPair()">VINCULAR</button>
       </div>
     </div>
 
-    <div id="discoverbox" class="pair" style="display:none">
-      <b style="color:#fbbf24">Elegir dispositivo</b>
-      <div id="devlist" class="s" style="margin-top:8px">Buscando…</div>
-      <div class="row2" style="margin-top:10px">
-        <input id="manual" placeholder="ip:puerto (ej. 192.168.1.40:30001)">
-        <button onclick="pickDev(document.getElementById('manual').value.trim())">Conectar</button>
+    <div id="discoverbox" class="drawer" style="display:none">
+      <div class="drawer-title">Dispositivos en LAN</div>
+      <div id="devlist" class="drawer-desc">Buscando…</div>
+      <div class="row2" style="margin-top:8px">
+        <input id="manual" placeholder="192.168.1.40:30001">
+        <button onclick="pickDev(document.getElementById('manual').value.trim())">CONECTAR</button>
       </div>
     </div>
 
-    <div class="now">
-      <div class="cover">♪</div>
-      <div class="meta">
-        <b id="t-title">Sin reproducción</b>
-        <div class="a" id="t-artist">Conecta el móvil y pon algo en kiku</div>
+    <div class="well">
+      <div class="well-head">
+        <span class="kicker">Now playing</span>
+        <span class="kicker" id="track-idx">00 / 00</span>
       </div>
-    </div>
 
-    <div class="bar-wrap" id="seekbar" title="Haz clic para saltar">
-      <div class="bar"><i id="prog"></i></div>
-    </div>
-    <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+      <div class="now">
+        <div class="deck-art" id="deck-art" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path class="wave-path"
+                  d="M6 20 C 9.5 8, 14.5 8, 18 20 C 21.5 32, 26.5 32, 30 20 C 31.8 14, 33.2 14.5, 34 20"
+                  stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="meta">
+          <div class="track-title" id="t-title">Sin reproducción</div>
+          <div class="track-sub" id="t-artist">Abre kiku en el dispositivo y pulsa LAN</div>
+          <div class="track-badges" id="t-badges"></div>
+        </div>
+      </div>
 
-    <div class="controls">
-      <button id="shufbtn" onclick="cmd('shufflePlaylist')" title="Aleatorio">🔀</button>
-      <button onclick="cmd('prev')" title="Anterior">⏮</button>
-      <button class="play" id="playbtn" onclick="togglePlay()" title="Reproducir / Pausar">▶</button>
-      <button onclick="cmd('next')" title="Siguiente">⏭</button>
-      <button id="repbtn" onclick="cmd('repeatMode')" title="Repetición">🔁</button>
-    </div>
+      <div class="bar-wrap" id="seekbar" title="Saltar en la pista">
+        <div class="bar"><i id="prog"></i></div>
+      </div>
+      <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
 
-    <div class="vol-row">
-      <span>🔊</span>
-      <input id="vol" type="range" min="0" max="100" value="50" oninput="onVolInput(this.value)" onchange="setVol(this.value)">
-      <span id="vol-val" style="width:34px;text-align:right">50%</span>
+      <div class="transport-row">
+        <div class="controls">
+          <button id="shufbtn" onclick="cmd('shufflePlaylist')" title="Aleatorio">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          </button>
+          <button onclick="cmd('prev')" title="Anterior">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-9 6 9 6V6z"/></svg>
+          </button>
+          <button class="primary" id="playbtn" onclick="togglePlay()" title="Reproducir / Pausar">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7V5z" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button onclick="cmd('next')" title="Siguiente">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6V6z"/></svg>
+          </button>
+          <button id="repbtn" onclick="cmd('repeatMode')" title="Repetición">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          </button>
+        </div>
+
+        <div class="vol-box">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+          <input id="vol" type="range" min="0" max="100" value="50" oninput="onVolInput(this.value)" onchange="setVol(this.value)" aria-label="Volumen">
+          <span class="vol-val" id="vol-val">50%</span>
+        </div>
+      </div>
     </div>
   </div>
+</div>
 
-  <div class="card">
-    <div class="tabs">
-      <button data-kind="getQueue" class="sel" onclick="tab('getQueue')">Cola</button>
-      <button data-kind="getPlaylists" onclick="tab('getPlaylists')">Playlists</button>
-      <button data-kind="getAlbums" onclick="tab('getAlbums')">Álbumes</button>
-      <button data-kind="getSongs" onclick="tab('getSongs')">Canciones</button>
-      <button data-kind="search" onclick="tab('search')">Buscar</button>
+<div class="main">
+  <div class="wrap">
+    <div class="well">
+      <div class="tabs">
+        <button data-kind="getQueue" class="sel" onclick="tab('getQueue')"><span class="tab-idx">01</span> Cola</button>
+        <button data-kind="getPlaylists" onclick="tab('getPlaylists')"><span class="tab-idx">02</span> Playlists</button>
+        <button data-kind="getAlbums" onclick="tab('getAlbums')"><span class="tab-idx">03</span> Álbumes</button>
+        <button data-kind="getSongs" onclick="tab('getSongs')"><span class="tab-idx">04</span> Canciones</button>
+        <button data-kind="search" onclick="tab('search')"><span class="tab-idx">05</span> Buscar</button>
+      </div>
+
+      <div id="subbar" class="subbar" style="display:none"></div>
+
+      <div id="newpl-row" class="row2" style="display:none;margin-bottom:10px">
+        <input id="newpl-name" placeholder="Nueva playlist…">
+        <button class="primary sm" onclick="createPlaylist()">+ CREAR</button>
+      </div>
+
+      <input id="q" type="text" placeholder="Filtrar…" oninput="onFilterInput()">
+      <div class="list" id="list"><div class="empty">Cargando…</div></div>
+      <div class="err-bar" id="err"></div>
     </div>
 
-    <div id="subbar" class="subbar" style="display:none"></div>
-
-    <div id="newpl-row" class="row2" style="display:none;margin-bottom:10px">
-      <input id="newpl-name" placeholder="Nombre de nueva playlist…">
-      <button class="play sm" onclick="createPlaylist()">+ Crear</button>
+    <div class="footer">
+      <span>kiku · protocolo v1.1 · LAN</span>
+      <span>alpefe / polaper</span>
     </div>
-
-    <input id="q" placeholder="Filtrar…" oninput="onFilterInput()">
-    <div class="list" id="list"><div class="empty">Cargando…</div></div>
-    <div class="hint" id="err"></div>
   </div>
-
 </div>
 
 <div class="modal-bg" id="pl-modal" onclick="if(event.target===this)closePlModal()">
-  <div class="modal">
-    <h3>Añadir a playlist</h3>
+  <div class="well modal">
+    <div class="well-head">
+      <span class="kicker">Añadir a playlist</span>
+      <button class="sm" onclick="closePlModal()">Cerrar</button>
+    </div>
     <div id="pl-modal-song" class="s" style="margin-bottom:10px"></div>
-    <div id="pl-modal-list" class="list" style="max-height:240px;margin-bottom:10px"></div>
-    <button style="width:100%" onclick="closePlModal()">Cerrar</button>
+    <div id="pl-modal-list" class="list" style="max-height:240px"></div>
   </div>
 </div>
 
 <script>
+const IC = {
+  play: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7V5z" fill="currentColor" stroke="none"/></svg>',
+  pause: '<svg class="ic" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/></svg>',
+  repeat: '<svg class="ic" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  repeatOne: '<svg class="ic" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3M11 10h1v5"/></svg>',
+  next: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 6l8 6-8 6V6zM17 6v12"/></svg>',
+  plus: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  list: '<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h12M4 12h12M4 17h8M18 14v6M15 17h6"/></svg>',
+  x: '<svg class="ic" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+};
+
 const S = {
   kind: 'getQueue',
-  detail: null, // { type: 'playlist'|'album', id, name }
+  detail: null,
   items: [],
   playlistsCache: [],
   index: 0,
@@ -183,6 +908,22 @@ const S = {
   searchTimer: null,
 };
 
+function initTheme(){
+  const saved = localStorage.getItem('kiku-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+}
+
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme');
+  const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  const isLight = cur ? cur === 'light' : prefersLight;
+  const next = isLight ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('kiku-theme', next);
+}
+
 async function api(p){ try { const r = await fetch(p); return await r.json(); } catch(e){ return {}; } }
 async function cmd(c, data){
   const url = '/api/cmd?c=' + encodeURIComponent(c) + (data !== undefined ? '&data=' + encodeURIComponent(data) : '');
@@ -190,9 +931,10 @@ async function cmd(c, data){
   if (r && r.ok === false && r.error) showErr(r.error);
   return r;
 }
-function showErr(msg){ document.getElementById('err').textContent = msg ? '⚠ ' + String(msg).split('\n')[0] : ''; }
+function showErr(msg){ document.getElementById('err').textContent = msg ? String(msg).split('\n')[0] : ''; }
 function togglePlay(){ cmd(S.track && S.track.playing ? 'pause' : 'play'); }
 function fmt(ms){ const s = Math.max(0, Math.floor(ms/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function pad2(n){ return String(n).padStart(2, '0'); }
 function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 function tab(kind){
@@ -201,7 +943,7 @@ function tab(kind){
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('sel', b.dataset.kind === kind));
   const q = document.getElementById('q');
   q.value = '';
-  q.placeholder = kind === 'search' ? 'Buscar en todo el servidor (canciones y álbumes)…' : 'Filtrar…';
+  q.placeholder = kind === 'search' ? 'Buscar canciones o álbumes en el servidor…' : 'Filtrar…';
   updateSubbar();
   if (kind === 'search') {
     S.items = [];
@@ -220,20 +962,20 @@ function updateSubbar(){
     sub.style.display = 'flex';
     const isPl = S.detail.type === 'playlist';
     const playBtn = isPl
-      ? `<button class="play sm" onclick="cmd('playPlaylist','${esc(S.detail.id)}|0')">▶ Reproducir</button>`
-      : `<button class="play sm" onclick="cmd('playAlbum','${esc(S.detail.id)}|0')">▶ Reproducir</button>`;
+      ? `<button class="primary sm" onclick="cmd('playPlaylist','${esc(S.detail.id)}|0')">${IC.play}<span>REPRODUCIR</span></button>`
+      : `<button class="primary sm" onclick="cmd('playAlbum','${esc(S.detail.id)}|0')">${IC.play}<span>REPRODUCIR</span></button>`;
     const delBtn = (isPl && S.supportsPlaylists)
-      ? `<button class="danger sm" onclick="deletePlaylist('${esc(S.detail.id)}')">Eliminar</button>`
+      ? `<button class="danger sm" onclick="deletePlaylist('${esc(S.detail.id)}')">ELIMINAR</button>`
       : '';
-    sub.innerHTML = `<button class="sm" onclick="closeDetail()">← Volver</button>
-      <span class="title">${esc(S.detail.name)}</span>
-      <span class="actions">${playBtn}${delBtn}</span>`;
+    sub.innerHTML = `<button class="sm" onclick="closeDetail()">← VOLVER</button>
+      <span class="subbar-title">${esc(S.detail.name)}</span>
+      <span class="subbar-actions">${playBtn}${delBtn}</span>`;
   } else if (S.kind === 'getQueue') {
     sub.style.display = 'flex';
-    sub.innerHTML = `<span class="s">Cola actual (${S.items.length})</span>
-      <span class="actions">
-        <button class="sm" onclick="load()">Refrescar</button>
-        <button class="danger sm" onclick="clearQueue()">Vaciar cola</button>
+    sub.innerHTML = `<span class="kicker">Cola · ${pad2(S.items.length)} pistas</span>
+      <span class="subbar-actions">
+        <button class="sm" onclick="load()">REFRESCAR</button>
+        <button class="danger sm" onclick="clearQueue()">VACIAR</button>
       </span>`;
   } else {
     sub.style.display = 'none';
@@ -275,7 +1017,7 @@ function onFilterInput(){
       document.getElementById('list').innerHTML = '<div class="empty">Escribe para buscar en la biblioteca</div>';
       return;
     }
-    S.searchTimer = setTimeout(() => doSearch(val), 300);
+    S.searchTimer = setTimeout(() => doSearch(val), 280);
   } else {
     render();
   }
@@ -297,7 +1039,7 @@ function render(){
   const f = (S.kind === 'search' && !S.detail) ? '' : document.getElementById('q').value.trim().toLowerCase();
   if (!S.items.length){
     box.innerHTML = '<div class="empty">' + (S.kind === 'getPlaylists' && !S.detail && !S.supportsPlaylists
-      ? 'Este proveedor no soporta playlists (biblioteca local)'
+      ? 'Proveedor local: sin soporte de playlists'
       : 'Vacío') + '</div>';
     return;
   }
@@ -310,38 +1052,37 @@ function render(){
 
     let actions = '';
     if (S.kind === 'getQueue' && !S.detail) {
-      actions = `<button class="sm danger" onclick="event.stopPropagation();removeFromQueue(${i})" title="Quitar de la cola">×</button>`;
+      actions = `<button class="sm danger" onclick="event.stopPropagation();removeFromQueue(${i})" title="Quitar de la cola">${IC.x}</button>`;
     } else if (S.kind === 'getPlaylists' && !S.detail) {
-      actions = `<button class="sm" onclick="event.stopPropagation();cmd('playPlaylist','${esc(it.id)}|0')" title="Reproducir">▶</button>`;
+      actions = `<button class="sm" onclick="event.stopPropagation();cmd('playPlaylist','${esc(it.id)}|0')" title="Reproducir">${IC.play}</button>`;
     } else if (S.kind === 'getAlbums' && !S.detail) {
-      actions = `<button class="sm" onclick="event.stopPropagation();cmd('playAlbum','${esc(it.id)}|0')" title="Reproducir álbum">▶</button>`;
+      actions = `<button class="sm" onclick="event.stopPropagation();cmd('playAlbum','${esc(it.id)}|0')" title="Reproducir álbum">${IC.play}</button>`;
     } else if (S.detail && S.detail.type === 'playlist') {
       const rm = S.supportsPlaylists
-        ? `<button class="sm danger" onclick="event.stopPropagation();removeFromPlaylist('${esc(S.detail.id)}','${esc(it.id)}')" title="Quitar de la playlist">×</button>`
+        ? `<button class="sm danger" onclick="event.stopPropagation();removeFromPlaylist('${esc(S.detail.id)}','${esc(it.id)}')" title="Quitar de la playlist">${IC.x}</button>`
         : '';
-      actions = `<button class="sm" onclick="event.stopPropagation();playNextSong('${esc(it.id)}')" title="Reproducir siguiente">⏭</button>
-        <button class="sm" onclick="event.stopPropagation();addQueueSong('${esc(it.id)}')" title="Añadir a cola">+</button>${rm}`;
+      actions = `<button class="sm" onclick="event.stopPropagation();playNextSong('${esc(it.id)}')" title="Reproducir siguiente">${IC.next}</button>
+        <button class="sm" onclick="event.stopPropagation();addQueueSong('${esc(it.id)}')" title="Añadir a cola">${IC.plus}</button>${rm}`;
     } else {
-      // canciones, detalle de álbum o búsqueda
       if (it._kind === 'album') {
-        actions = `<button class="sm" onclick="event.stopPropagation();cmd('playAlbum','${esc(it.id)}|0')" title="Reproducir álbum">▶</button>`;
+        actions = `<button class="sm" onclick="event.stopPropagation();cmd('playAlbum','${esc(it.id)}|0')" title="Reproducir álbum">${IC.play}</button>`;
       } else {
         const plBtn = S.supportsPlaylists
-          ? `<button class="sm" onclick="event.stopPropagation();openPlModal('${esc(it.id)}','${esc(title)}')" title="Añadir a playlist">☰</button>`
+          ? `<button class="sm" onclick="event.stopPropagation();openPlModal('${esc(it.id)}','${esc(title)}')" title="Añadir a playlist">${IC.list}</button>`
           : '';
-        actions = `<button class="sm" onclick="event.stopPropagation();playNextSong('${esc(it.id)}')" title="Reproducir siguiente">⏭</button>
-          <button class="sm" onclick="event.stopPropagation();addQueueSong('${esc(it.id)}')" title="Añadir a cola">+</button>${plBtn}`;
+        actions = `<button class="sm" onclick="event.stopPropagation();playNextSong('${esc(it.id)}')" title="Reproducir siguiente">${IC.next}</button>
+          <button class="sm" onclick="event.stopPropagation();addQueueSong('${esc(it.id)}')" title="Añadir a cola">${IC.plus}</button>${plBtn}`;
       }
     }
 
-    const badge = it._kind === 'album' ? 'Álbum · ' : '';
+    const badge = it._kind === 'album' ? 'ALBUM · ' : '';
     return `<div class="it${cur}" onclick="pick(${i})">
-      <span class="n">${i+1}</span>
+      <span class="n">${pad2(i+1)}</span>
       <div class="it-main"><div class="t">${esc(title)}</div><div class="s">${badge}${esc(sub)}</div></div>
       <div class="it-act">${actions}</div>
     </div>`;
   }).join('');
-  box.innerHTML = rows || '<div class="empty">Nada coincide</div>';
+  box.innerHTML = rows || '<div class="empty">Sin coincidencias</div>';
 }
 
 function pick(i){
@@ -368,10 +1109,7 @@ async function createPlaylist(){
   const name = inp.value.trim();
   if (!name) return;
   const r = await cmd('createPlaylist', JSON.stringify({ name, songIds: [], public: false }));
-  if (r && r.ok) {
-    inp.value = '';
-    load();
-  }
+  if (r && r.ok) { inp.value = ''; load(); }
 }
 
 async function deletePlaylist(id){
@@ -390,16 +1128,16 @@ async function openPlModal(songId, songTitle){
   document.getElementById('pl-modal-song').textContent = songTitle;
   document.getElementById('pl-modal').classList.add('open');
   const list = document.getElementById('pl-modal-list');
-  list.innerHTML = '<div class="empty">Cargando playlists…</div>';
+  list.innerHTML = '<div class="empty">Cargando…</div>';
   const r = await api('/api/library?kind=getPlaylists');
   const pls = r.playlists || S.playlistsCache || [];
   S.playlistsCache = pls;
   if (!pls.length) {
-    list.innerHTML = '<div class="empty">No hay playlists. Crea una primero en la pestaña Playlists.</div>';
+    list.innerHTML = '<div class="empty">Sin playlists. Crea una en la pestaña 02.</div>';
     return;
   }
-  list.innerHTML = pls.map(p =>
-    `<div class="it" onclick="addSongToPl('${esc(p.id)}')"><div class="it-main"><div class="t">${esc(p.name)}</div></div></div>`
+  list.innerHTML = pls.map((p, idx) =>
+    `<div class="it" onclick="addSongToPl('${esc(p.id)}')"><span class="n">${pad2(idx+1)}</span><div class="it-main"><div class="t">${esc(p.name)}</div></div></div>`
   ).join('');
 }
 
@@ -462,9 +1200,9 @@ async function tick(){
   if (typeof s.supports_playlists === 'boolean') S.supportsPlaylists = s.supports_playlists;
 
   const dot = document.getElementById('dot');
-  dot.textContent = !S.connected ? 'desconectado' : (S.authorized ? 'conectado' : 'sin emparejar');
+  dot.textContent = !S.connected ? 'offline' : (S.authorized ? 'online' : 'pair');
   dot.className = 'pill ' + (!S.connected ? 'off' : (S.authorized ? 'on' : 'warn'));
-  document.getElementById('dev').textContent = s.device_name || s.device || '';
+  document.getElementById('dev').textContent = s.device_name || s.device || '—';
   document.getElementById('pairbox').style.display = (s.connected && s.needs_pairing) ? 'block' : 'none';
   if (s.last_error) showErr(s.last_error);
 
@@ -472,17 +1210,28 @@ async function tick(){
     S.track = s.track;
     S.base = s.track.positionMs || 0;
     S.stamp = Date.now();
-    document.getElementById('t-title').textContent = s.track.title || '—';
+    document.getElementById('t-title').textContent = s.track.title || 'Sin título';
     document.getElementById('t-artist').textContent =
       [s.track.artist, s.track.album].filter(Boolean).join(' · ') || '—';
     document.getElementById('dur').textContent = fmt(s.track.durationMs || 0);
-    document.getElementById('playbtn').textContent = s.track.playing ? '⏸' : '▶';
+    document.getElementById('playbtn').innerHTML = s.track.playing ? IC.pause : IC.play;
+    document.getElementById('deck-art').classList.toggle('playing', !!s.track.playing);
     document.getElementById('shufbtn').classList.toggle('active', !!s.track.shuffle);
+
+    const total = s.track.items || 0;
+    const curIdx = total ? (s.track.index + 1) : 0;
+    document.getElementById('track-idx').textContent = `${pad2(curIdx)} / ${pad2(total)}`;
 
     const rep = s.track.repeat || 'off';
     const repBtn = document.getElementById('repbtn');
-    repBtn.textContent = rep === 'one' ? '🔂' : '🔁';
+    repBtn.innerHTML = rep === 'one' ? IC.repeatOne : IC.repeat;
     repBtn.classList.toggle('active', rep !== 'off');
+
+    const badges = [];
+    if (s.track.shuffle) badges.push('<span class="pill mono">shuffle</span>');
+    if (rep !== 'off') badges.push(`<span class="pill mono">repeat · ${rep}</span>`);
+    if (S.supportsPlaylists) badges.push('<span class="pill mono">playlists</span>');
+    document.getElementById('t-badges').innerHTML = badges.join('');
 
     if (typeof s.track.volume === 'number' && !S.volDragging) {
       document.getElementById('vol').value = s.track.volume;
@@ -509,7 +1258,7 @@ async function doPair(){
     tick();
     load();
   } else {
-    showErr(r.error || 'no se pudo emparejar');
+    showErr(r.error || 'No se pudo emparejar');
   }
 }
 
@@ -523,16 +1272,16 @@ async function doDiscover(){
   const box = document.getElementById('discoverbox');
   const list = document.getElementById('devlist');
   box.style.display = 'block';
-  list.textContent = 'Buscando en la red…';
+  list.textContent = 'Buscando en la LAN…';
   const r = await api('/api/discover');
   const devs = r.devices || [];
   if (!devs.length) {
-    list.innerHTML = '<span style="color:#7d8a9e">No encontré nada. ¿Móvil en la misma Wi-Fi y app abierta?</span>';
+    list.textContent = 'Sin resultados. Comprueba Wi-Fi y que kiku esté reproduciendo.';
     return;
   }
   list.innerHTML = devs.map(d => {
     const ip = d.ip || d.host || '';
-    return `<div class="dev-it" onclick="pickDev('${esc(ip)}:${d.port}')">${esc(d.name || '')} — ${esc(ip)}:${d.port} <span class="s">(${esc(d.source || '')})</span></div>`;
+    return `<div class="dev-it" onclick="pickDev('${esc(ip)}:${d.port}')"><span>${esc(d.name || 'kiku')} · ${esc(ip)}:${d.port}</span><span class="pill mono">${esc(d.source || 'lan')}</span></div>`;
   }).join('');
 }
 
@@ -545,6 +1294,7 @@ async function pickDev(addr){
   load();
 }
 
+initTheme();
 setInterval(tick, 1000);
 tick();
 load();

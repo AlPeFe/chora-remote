@@ -644,8 +644,22 @@ fn main() {
             }
         };
         let html = include_str!("../ui/index.html");
+        let font_regular: &'static [u8] = include_bytes!("../../fonts/OpenMono-Regular.woff2");
+        let font_bold: &'static [u8] = include_bytes!("../../fonts/OpenMono-Bold.woff2");
+        let font_cond: &'static [u8] = include_bytes!("../../fonts/OpenMono-CondensedBold.woff2");
         for request in server.incoming_requests() {
             let url = request.url().to_string();
+            if let Some(bytes) = match url.as_str() {
+                "/fonts/OpenMono-Regular.woff2" => Some(font_regular),
+                "/fonts/OpenMono-Bold.woff2" => Some(font_bold),
+                "/fonts/OpenMono-CondensedBold.woff2" => Some(font_cond),
+                _ => None,
+            } {
+                let ct = Header::from_bytes(&b"Content-Type"[..], &b"font/woff2"[..]).unwrap();
+                let cc = Header::from_bytes(&b"Cache-Control"[..], &b"public, max-age=31536000"[..]).unwrap();
+                let _ = request.respond(Response::from_data(bytes).with_header(ct).with_header(cc));
+                continue;
+            }
             let (body, ctype) = if url.starts_with("/api/state") {
                 (state_json().to_string(), "application/json")
             } else if url.starts_with("/api/cmd") {
@@ -707,10 +721,10 @@ fn main() {
             use tauri::tray::TrayIconBuilder;
 
             let open = MenuItem::with_id(app, "open", "Abrir kiku", true, None::<&str>)?;
-            let prev = MenuItem::with_id(app, "prev", "⏮  Anterior", true, None::<&str>)?;
-            let play = MenuItem::with_id(app, "play", "▶  Reproducir", true, None::<&str>)?;
-            let pause = MenuItem::with_id(app, "pause", "⏸  Pausar", true, None::<&str>)?;
-            let next = MenuItem::with_id(app, "next", "⏭  Siguiente", true, None::<&str>)?;
+            let prev = MenuItem::with_id(app, "prev", "Anterior", true, None::<&str>)?;
+            let play = MenuItem::with_id(app, "play", "Reproducir", true, None::<&str>)?;
+            let pause = MenuItem::with_id(app, "pause", "Pausar", true, None::<&str>)?;
+            let next = MenuItem::with_id(app, "next", "Siguiente", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &prev, &play, &pause, &next, &quit])?;
 

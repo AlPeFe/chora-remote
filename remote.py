@@ -298,6 +298,12 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/":
             page = pathlib.Path(__file__).with_name("ui.html").read_text()
             return self._send(200, page, "text/html; charset=utf-8")
+        if u.path.startswith("/fonts/"):
+            fname = pathlib.Path(u.path).name
+            fpath = pathlib.Path(__file__).with_name("fonts") / fname
+            if fpath.is_file() and fpath.suffix == ".woff2":
+                return self._send(200, fpath.read_bytes(), "font/woff2")
+            return self._send(404, json.dumps({"error": "font not found"}))
         if u.path == "/api/state":
             return self._send(200, json.dumps(STATE))
         if u.path == "/api/pair":
